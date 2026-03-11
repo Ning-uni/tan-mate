@@ -1,0 +1,248 @@
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+:root {
+  --color-primary: #FA7305;
+  --color-primary-hover: #c05703;
+  --color-danger: #CC0000;
+  --color-danger-light: #FFEBEE;
+  --color-text: #572300;
+  --color-text-muted: #8a3c01;
+  --color-bg: #FFFFFF;
+  --color-border: #ffad94;
+  --color-surface: #fff5f0;
+  --radius-card: 12px;
+  --radius-btn: 8px;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  color: var(--color-text);
+  background: #ffe3dd;
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+#app {
+  display: flex;
+  justify-content: center;
+  min-height: 100vh;
+}
+
+.app-shell {
+  width: 100%;
+  max-width: 430px;
+  background: #ffe3dd;
+  min-height: 100vh;
+}
+
+@media (min-width: 640px) {
+  .app-shell {
+    max-width: 720px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .app-shell {
+    max-width: 960px;
+  }
+}
+
+/* ---- Page layout ---- */
+.page {
+  padding: 24px 20px 40px;
+  min-height: 100vh;
+}
+
+@media (min-width: 640px) {
+  .page {
+    padding: 36px 40px 60px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .page {
+    padding: 48px 64px 80px;
+  }
+}
+
+.page-title {
+  font-size: 22px;
+  font-weight: 700;
+  margin-bottom: 20px;
+  text-align: center;
+}
+
+/* ---- Breadcrumb ---- */
+.breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--color-text-muted);
+  margin-bottom: 20px;
+  flex-wrap: wrap;
+}
+
+.breadcrumb a {
+  color: var(--color-text-muted);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.breadcrumb .sep {
+  color: #BBBBBB;
+}
+
+.breadcrumb .current {
+  color: var(--color-text);
+  font-weight: 500;
+}
+
+/* ---- Card ---- */
+.card {
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-card);
+  padding: 20px;
+  margin-bottom: 16px;
+  background: white;
+}
+
+.card-title {
+  font-size: 15px;
+  font-weight: 700;
+  margin-bottom: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+/* ---- Buttons ---- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 18px;
+  border-radius: var(--radius-btn);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  border: none;
+  width: 100%;
+  text-align: center;
+  line-height: 1;
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--color-primary);
+  color: white;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--color-primary-hover);
+}
+
+.btn-outline {
+  background: white;
+  color: var(--color-text);
+  border: 1.5px solid var(--color-border);
+}
+
+.btn-outline:hover:not(:disabled) {
+  border-color: var(--color-text);
+}
+
+/* ---- Form elements ---- */
+.form-group {
+  margin-bottom: 16px;
+}
+
+.form-label {
+  display: block;
+  font-size: 13px;
+  color: var(--color-text-muted);
+  margin-bottom: 6px;
+}
+
+.form-input {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1.5px solid var(--color-border);
+  border-radius: var(--radius-btn);
+  font-size: 16px; /* ≥16px prevents iOS auto-zoom */
+  color: var(--color-text);
+  outline: none;
+  transition: border-color 0.15s;
+}
+
+@media (min-width: 640px) {
+  .form-input {
+    font-size: 15px;
+    padding: 14px 16px;
+  }
+}
+
+.form-input:focus {
+  border-color: var(--color-primary);
+}
+
+/* ---- Tag chips ---- */
+.tag {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tag-high {
+  background: #1A1A1A;
+  color: white;
+}
+
+.tag-moderate {
+  background: #f5c400;
+  color: #572300;
+}
+
+.tag-essential {
+  background: #8B2020;
+  color: white;
+}
+
+.tag-low {
+  background: #4CAF50;
+  color: white;
+}
+
+/* ---- Loading spinner ---- */
+.spinner {
+  width: 40px;
+  height: 40px;
+  border: 3px solid #E0E0E0;
+  border-top-color: var(--color-primary);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  margin: 0 auto;
+}
+
+@keyframes spin {
+  to { transform: rotate(360deg); }
+}
+
+/* ---- Misc ---- */
+.text-center { text-align: center; }
+.text-muted { color: var(--color-text-muted); font-size: 13px; }
+.mt-4 { margin-top: 16px; }
+.mt-6 { margin-top: 24px; }
+.mb-4 { margin-bottom: 16px; }

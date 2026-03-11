@@ -1,0 +1,27 @@
+import { createRouter, createWebHistory } from 'vue-router'
+
+const router = createRouter({
+  history: createWebHistory(import.meta.env.BASE_URL),
+  routes: [
+    { path: '/', name: 'home', component: () => import('../views/HomeView.vue') },
+    { path: '/uv-search', name: 'uv-search', component: () => import('../views/UVSearchView.vue') },
+    {
+      path: '/prevention',
+      name: 'prevention',
+      component: () => import('../views/PreventionPlanView.vue'),
+    },
+    { path: '/reminder', name: 'reminder', component: () => import('../views/ReminderView.vue') },
+    {
+      path: '/reminder-confirm',
+      name: 'reminder-confirm',
+      component: () => import('../views/ReminderConfirmView.vue'),
+    },
+    {
+      path: '/awareness',
+      name: 'awareness',
+      component: () => import('../views/AwarenessView.vue'),
+    },
+  ],
+})
+
+export default router
