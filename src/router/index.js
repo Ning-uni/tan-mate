@@ -12,11 +12,6 @@ const router = createRouter({
     },
     { path: '/reminder', name: 'reminder', component: () => import('../views/ReminderView.vue') },
     {
-      path: '/reminder-confirm',
-      name: 'reminder-confirm',
-      component: () => import('../views/ReminderConfirmView.vue'),
-    },
-    {
       path: '/awareness',
       name: 'awareness',
       component: () => import('../views/AwarenessView.vue'),
