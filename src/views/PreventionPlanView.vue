@@ -155,16 +155,24 @@ function tagClass(priority) {
 .tip-dot.yellow { background: #FFEB3B; }
 .tip-dot.green  { background: #4CAF50; }
 
+.card-title {
+  text-align: center;
+}
+
 .clothing-heading {
   font-size: 14px;
   font-weight: 700;
   margin-bottom: 12px;
+  text-align: center;
 }
 
 .clothing-list {
   display: flex;
   flex-direction: column;
   gap: 0;
+  background: var(--color-surface);
+  border-radius: 12px;
+  padding: 0 16px;
 }
 
 .clothing-item {

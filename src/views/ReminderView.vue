@@ -64,7 +64,9 @@ function setReminder() {
         </div>
       </div>
 
-      <button class="btn btn-primary submit-btn" @click="setReminder">🔔 Set Sunscreen Reminder</button>
+      <div class="submit-row">
+        <button class="btn btn-primary submit-btn" @click="setReminder">🔔 Set Sunscreen Reminder</button>
+      </div>
     </div>
   </div>
 </template>
@@ -113,6 +115,12 @@ function setReminder() {
   flex-direction: column;
 }
 
+.submit-row {
+  display: flex;
+  justify-content: center;
+  margin-top: 20px;
+}
+
 @media (min-width: 640px) {
   .form-row {
     flex-direction: row;
@@ -127,7 +135,6 @@ function setReminder() {
   .submit-btn {
     width: auto;
     min-width: 240px;
-    margin-top: 20px;
   }
 }
 </style>
