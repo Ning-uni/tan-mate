@@ -23,7 +23,7 @@ async function fetchUVData(latitude, longitude) {
         `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&hourly=uv_index,temperature_2m,weather_code&timezone=auto&forecast_days=1`,
       ),
       fetch(
-        `https://nominatim.openstreetmap.org/reverse?lat=${latitude}&lon=${longitude}&format=json`,
+        `https://nominatim.openstreetmap.org/reverse?lat=${latitude}&lon=${longitude}&format=json&accept-language=en`,
       ),
     ])
 
