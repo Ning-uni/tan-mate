@@ -87,11 +87,18 @@ export function generateICS(dateObj, timeStr, durationStr) {
   const start = new Date(dateObj)
   start.setHours(hours, minutes, 0, 0)
 
+  // Each reminder event lasts 15 minutes
   const end = new Date(start)
-  end.setHours(end.getHours() + durH, end.getMinutes() + durM)
+  end.setMinutes(end.getMinutes() + 15)
+
+  // Repeat until 8pm on the same day
+  const until = new Date(dateObj)
+  until.setHours(20, 0, 0, 0)
 
   const fmt = (d) =>
     `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}00`
+
+  const intervalMinutes = durH * 60 + durM
 
   return [
     'BEGIN:VCALENDAR',
@@ -101,7 +108,8 @@ export function generateICS(dateObj, timeStr, durationStr) {
     'SUMMARY:Apply Sunscreen ☀️',
     `DTSTART:${fmt(start)}`,
     `DTEND:${fmt(end)}`,
-    'DESCRIPTION:Time to apply sunscreen! UV protection required. Reapply every 2 hours when outdoors.',
+    `RRULE:FREQ=MINUTELY;INTERVAL=${intervalMinutes};UNTIL=${fmt(until)}`,
+    'DESCRIPTION:Time to reapply sunscreen! UV protection required.',
     'END:VEVENT',
     'END:VCALENDAR',
   ].join('\r\n')
