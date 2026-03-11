@@ -26,7 +26,16 @@ function tagClass(priority) {
     <!-- Breadcrumb -->
     <div class="breadcrumb">
       <span class="crumb-link" @click="router.push('/')">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
           <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
           <polyline points="9 22 9 12 15 12 15 22" />
         </svg>
@@ -83,11 +92,7 @@ function tagClass(priority) {
       </div>
 
       <div class="clothing-list">
-        <div
-          v-for="item in clothingGuide.items"
-          :key="item.text"
-          class="clothing-item"
-        >
+        <div v-for="item in clothingGuide.items" :key="item.text" class="clothing-item">
           <span class="clothing-text">{{ item.text }}</span>
           <span :class="tagClass(item.priority)">{{ item.priority }}</span>
         </div>
@@ -151,9 +156,15 @@ function tagClass(priority) {
   display: none;
 }
 
-.tip-dot.orange { background: #FF9800; }
-.tip-dot.yellow { background: #FFEB3B; }
-.tip-dot.green  { background: #4CAF50; }
+.tip-dot.orange {
+  background: #ff9800;
+}
+.tip-dot.yellow {
+  background: #ffeb3b;
+}
+.tip-dot.green {
+  background: #4caf50;
+}
 
 .card-title {
   text-align: center;

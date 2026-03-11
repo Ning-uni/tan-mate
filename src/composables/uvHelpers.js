@@ -83,33 +83,43 @@ export function getClothingGuide(uvIndex) {
 export function generateICS(dateObj, timeStr, durationStr) {
   const [hours, minutes] = timeStr.split(':').map(Number)
   const [durH, durM] = durationStr.split(':').map(Number)
+  const intervalMinutes = durH * 60 + durM
 
   const start = new Date(dateObj)
   start.setHours(hours, minutes, 0, 0)
 
-  // Each reminder event lasts 15 minutes
-  const end = new Date(start)
-  end.setMinutes(end.getMinutes() + 15)
-
-  // Repeat until 8pm on the same day
-  const until = new Date(dateObj)
-  until.setHours(20, 0, 0, 0)
+  const sessionEnd = new Date(dateObj)
+  sessionEnd.setHours(20, 0, 0, 0)
 
   const fmt = (d) =>
     `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}${String(d.getMinutes()).padStart(2, '0')}00`
 
-  const intervalMinutes = durH * 60 + durM
+  const startMinutes = hours * 60 + minutes
+  const endMinutes = 20 * 60
+
+  const alarms = []
+  let offset = 0
+  while (startMinutes + offset <= endMinutes) {
+    alarms.push([
+      'BEGIN:VALARM',
+      'ACTION:DISPLAY',
+      offset === 0 ? 'DESCRIPTION:Apply Sunscreen ☀️ — first application!' : 'DESCRIPTION:Time to reapply sunscreen ☀️!',
+      `TRIGGER:PT${offset}M`,
+      'END:VALARM',
+    ].join('\r\n'))
+    offset += intervalMinutes
+  }
 
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//TanMate//UV Reminder//EN',
     'BEGIN:VEVENT',
-    'SUMMARY:Apply Sunscreen ☀️',
+    'SUMMARY:Sunscreen Reminders ☀️',
     `DTSTART:${fmt(start)}`,
-    `DTEND:${fmt(end)}`,
-    `RRULE:FREQ=MINUTELY;INTERVAL=${intervalMinutes};UNTIL=${fmt(until)}`,
-    'DESCRIPTION:Time to reapply sunscreen! UV protection required.',
+    `DTEND:${fmt(sessionEnd)}`,
+    'DESCRIPTION:Sunscreen reapplication reminders for today.',
+    ...alarms,
     'END:VEVENT',
     'END:VCALENDAR',
   ].join('\r\n')
