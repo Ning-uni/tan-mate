@@ -89,8 +89,9 @@ const bars = computed(() => {
 const xLabels = computed(() => {
   const b = bars.value
   if (!b.length) return []
+  const anchors = ['start', 'middle', 'end']
   const indices = [0, Math.floor((b.length - 1) / 2), b.length - 1]
-  return indices.map((i) => ({ x: b[i].x + b[i].w / 2, time: b[i].time }))
+  return indices.map((i, j) => ({ x: b[i].x + b[i].w / 2, time: b[i].time, anchor: anchors[j] }))
 })
 
 const yTicks = computed(() => {
@@ -303,15 +304,21 @@ onMounted(() => {
 
         <!-- Filters -->
         <div class="trend-filters">
-          <select v-model.number="filterMonth" class="trend-select">
-            <option v-for="(name, i) in MONTH_NAMES" :key="i" :value="i + 1">{{ name }}</option>
-          </select>
-          <select v-model.number="filterDay" class="trend-select">
-            <option v-for="d in daysInMonth" :key="d" :value="d">{{ d }}</option>
-          </select>
-          <select v-model.number="filterHour" class="trend-select">
-            <option v-for="h in 24" :key="h - 1" :value="h - 1">{{ pad(h - 1) }}:00</option>
-          </select>
+          <div class="trend-select-wrap">
+            <select v-model.number="filterMonth" class="trend-select">
+              <option v-for="(name, i) in MONTH_NAMES" :key="i" :value="i + 1">{{ name }}</option>
+            </select>
+          </div>
+          <div class="trend-select-wrap">
+            <select v-model.number="filterDay" class="trend-select">
+              <option v-for="d in daysInMonth" :key="d" :value="d">{{ d }}</option>
+            </select>
+          </div>
+          <div class="trend-select-wrap">
+            <select v-model.number="filterHour" class="trend-select">
+              <option v-for="h in 24" :key="h - 1" :value="h - 1">{{ pad(h - 1) }}:00</option>
+            </select>
+          </div>
           <button class="btn btn-primary trend-go" @click="fetchHeatTrend">Go</button>
         </div>
 
@@ -343,7 +350,7 @@ onMounted(() => {
 
           <!-- X-axis labels -->
           <g v-for="pt in xLabels" :key="pt.time">
-            <text :x="pt.x" :y="PAD.top + PLOT_H + 14" class="tick-label" text-anchor="middle">{{ pt.time }}</text>
+            <text :x="pt.x" :y="PAD.top + PLOT_H + 14" class="tick-label" :text-anchor="pt.anchor">{{ pt.time }}</text>
           </g>
 
           <!-- Axes -->
@@ -500,34 +507,52 @@ onMounted(() => {
 }
 
 .tick-label {
-  font-size: 9px;
+  font-size: 7.5px;
   fill: var(--color-text-muted);
 }
 
 .trend-filters {
   display: flex;
   gap: 6px;
-  align-items: center;
+  align-items: stretch;
   margin-bottom: 12px;
-  flex-wrap: wrap;
+  width: 100%;
+}
+
+.trend-select-wrap {
+  flex: 1 1 0;
+  min-width: 0;
+  position: relative;
+}
+
+.trend-select-wrap::after {
+  content: '▾';
+  position: absolute;
+  right: 6px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  font-size: 11px;
+  color: var(--color-text-muted);
 }
 
 .trend-select {
-  flex: 1;
-  min-width: 0;
-  padding: 6px 4px;
+  width: 100%;
+  padding: 6px 18px 6px 4px;
   border: 1px solid var(--color-border);
   border-radius: 8px;
   background: var(--color-surface);
   color: var(--color-text);
-  font-size: 13px;
+  font-size: 12px;
   text-align: center;
+  appearance: none;
+  cursor: pointer;
 }
 
 .trend-go {
-  padding: 6px 14px;
+  flex: 0 0 20%;
+  padding: 6px 0;
   font-size: 13px;
-  flex-shrink: 0;
 }
 
 .trend-loading,
