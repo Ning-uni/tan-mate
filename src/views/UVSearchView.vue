@@ -20,24 +20,33 @@ const HEAT_TREND_API = 'https://1dmsdrfft0.execute-api.ap-southeast-2.amazonaws.
 const heatTrendRecords = ref([])
 const heatTrendLoading = ref(false)
 
+// Filter state — default to 2024-12-18 10:xx
+const filterMonth = ref(12)
+const filterDay = ref(18)
+const filterHour = ref(10)
 
-function formatDateTime(date) {
-  const pad = (n) => String(n).padStart(2, '0')
-  return (
-    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ` +
-    `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
-  )
-}
+const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
+
+const daysInMonth = computed(() => {
+  const days = new Date(2024, filterMonth.value, 0).getDate()
+  return Array.from({ length: days }, (_, i) => i + 1)
+})
+
+const pad = (n) => String(n).padStart(2, '0')
 
 async function fetchHeatTrend() {
   heatTrendLoading.value = true
+  heatTrendRecords.value = []
   try {
-    const now = new Date()
-    const start = new Date(now.getTime() - 30 * 60 * 1000)
+    const m = pad(filterMonth.value)
+    const d = pad(filterDay.value)
+    const h = pad(filterHour.value)
+    const startDate = `2024-${m}-${d} ${h}:00:00`
+    const endDate   = `2024-${m}-${d} ${h}:59:00`
     const res = await fetch(HEAT_TREND_API, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ startDate: formatDateTime(start), endDate: formatDateTime(now) }),
+      body: JSON.stringify({ startDate, endDate }),
     })
     if (!res.ok) return
     const data = await res.json()
@@ -289,7 +298,21 @@ onMounted(() => {
           <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
           </svg>
-          <span>UV Trend (Last 30 min)</span>
+          <span>UV Trend (2024)</span>
+        </div>
+
+        <!-- Filters -->
+        <div class="trend-filters">
+          <select v-model.number="filterMonth" class="trend-select">
+            <option v-for="(name, i) in MONTH_NAMES" :key="i" :value="i + 1">{{ name }}</option>
+          </select>
+          <select v-model.number="filterDay" class="trend-select">
+            <option v-for="d in daysInMonth" :key="d" :value="d">{{ d }}</option>
+          </select>
+          <select v-model.number="filterHour" class="trend-select">
+            <option v-for="h in 24" :key="h - 1" :value="h - 1">{{ pad(h - 1) }}:00</option>
+          </select>
+          <button class="btn btn-primary trend-go" @click="fetchHeatTrend">Go</button>
         </div>
 
         <div v-if="heatTrendLoading" class="trend-loading">Loading…</div>
@@ -479,6 +502,32 @@ onMounted(() => {
 .tick-label {
   font-size: 9px;
   fill: var(--color-text-muted);
+}
+
+.trend-filters {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.trend-select {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 4px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 13px;
+  text-align: center;
+}
+
+.trend-go {
+  padding: 6px 14px;
+  font-size: 13px;
+  flex-shrink: 0;
 }
 
 .trend-loading,
