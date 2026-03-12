@@ -15,6 +15,76 @@ const gaugePosition = computed(() => {
   return `${Math.min((store.uvData.current / 12) * 100, 100)}%`
 })
 
+// UV Trend Chart
+const HEAT_TREND_API = 'https://1dmsdrfft0.execute-api.ap-southeast-2.amazonaws.com/dev/heat-trend'
+const heatTrendRecords = ref([])
+const heatTrendLoading = ref(false)
+
+
+async function fetchHeatTrend() {
+  heatTrendLoading.value = true
+  try {
+    const res = await fetch(HEAT_TREND_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ startDate: '2024-12-18 10:00:00', endDate: '2024-12-18 10:30:00' }),
+    })
+    if (!res.ok) return
+    const data = await res.json()
+    const body = typeof data.body === 'string' ? JSON.parse(data.body) : data
+    heatTrendRecords.value = body.records ?? []
+  } catch {
+    // silently ignore chart errors
+  } finally {
+    heatTrendLoading.value = false
+  }
+}
+
+// Chart geometry constants
+const VB_W = 300
+const VB_H = 120
+const PAD = { left: 28, right: 8, top: 10, bottom: 28 }
+const PLOT_W = VB_W - PAD.left - PAD.right
+const PLOT_H = VB_H - PAD.top - PAD.bottom
+
+const bars = computed(() => {
+  const recs = heatTrendRecords.value
+  if (recs.length < 2) return []
+  const n = recs.length
+  const uvVals = recs.map((r) => parseFloat(r.uv_index))
+  const maxUV = Math.max(...uvVals, 1)
+  const barW = Math.max(1, PLOT_W / n - 1)
+  return recs.map((r, i) => {
+    const uv = parseFloat(r.uv_index)
+    const barH = (uv / maxUV) * PLOT_H
+    return {
+      x: PAD.left + (i / n) * PLOT_W,
+      y: PAD.top + PLOT_H - barH,
+      w: barW,
+      h: barH,
+      time: r.date_time.slice(11, 16),
+    }
+  })
+})
+
+const xLabels = computed(() => {
+  const b = bars.value
+  if (!b.length) return []
+  const indices = [0, Math.floor((b.length - 1) / 2), b.length - 1]
+  return indices.map((i) => ({ x: b[i].x + b[i].w / 2, time: b[i].time }))
+})
+
+const yTicks = computed(() => {
+  const recs = heatTrendRecords.value
+  if (!recs.length) return []
+  const uvVals = recs.map((r) => parseFloat(r.uv_index))
+  const maxUV = Math.max(...uvVals, 1)
+  return [0, Math.round(maxUV / 2), Math.round(maxUV)].map((v) => ({
+    label: v,
+    y: PAD.top + PLOT_H - (v / maxUV) * PLOT_H,
+  }))
+})
+
 async function fetchUVData(latitude, longitude) {
   status.value = 'loading'
   try {
@@ -68,6 +138,7 @@ async function fetchUVData(latitude, longitude) {
     }
 
     status.value = 'ready'
+    fetchHeatTrend()
   } catch (e) {
     errorMsg.value = 'Failed to fetch UV data. Please try again.'
     status.value = 'error'
@@ -200,6 +271,52 @@ onMounted(() => {
         <p class="uv-peak-info">
           Peak UV today: UV {{ store.uvData.max }} at {{ store.uvData.maxTime }} — apply before then
         </p>
+      </div>
+
+      <!-- UV Trend Chart Card -->
+      <div class="card trend-card">
+        <div class="uv-card-header">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
+          </svg>
+          <span>UV Trend (Last 30 min)</span>
+        </div>
+
+        <div v-if="heatTrendLoading" class="trend-loading">Loading…</div>
+        <div v-else-if="!bars.length" class="trend-empty">No trend data available</div>
+        <svg v-else :viewBox="`0 0 ${VB_W} ${VB_H}`" class="trend-svg" aria-label="UV trend bar chart">
+          <!-- Y-axis grid lines and labels -->
+          <g v-for="tick in yTicks" :key="tick.label">
+            <line
+              :x1="PAD.left" :y1="tick.y"
+              :x2="PAD.left + PLOT_W" :y2="tick.y"
+              stroke="var(--color-border)" stroke-width="0.5"
+            />
+            <text :x="PAD.left - 3" :y="tick.y + 3" class="tick-label" text-anchor="end">{{ tick.label }}</text>
+          </g>
+
+          <!-- Bars -->
+          <rect
+            v-for="bar in bars"
+            :key="bar.time"
+            :x="bar.x"
+            :y="bar.y"
+            :width="bar.w"
+            :height="bar.h"
+            fill="#ff9800"
+            opacity="0.85"
+            rx="1"
+          />
+
+          <!-- X-axis labels -->
+          <g v-for="pt in xLabels" :key="pt.time">
+            <text :x="pt.x" :y="PAD.top + PLOT_H + 14" class="tick-label" text-anchor="middle">{{ pt.time }}</text>
+          </g>
+
+          <!-- Axes -->
+          <line :x1="PAD.left" :y1="PAD.top" :x2="PAD.left" :y2="PAD.top + PLOT_H" stroke="var(--color-border)" stroke-width="0.8" />
+          <line :x1="PAD.left" :y1="PAD.top + PLOT_H" :x2="PAD.left + PLOT_W" :y2="PAD.top + PLOT_H" stroke="var(--color-border)" stroke-width="0.8" />
+        </svg>
       </div>
 
       <button class="btn btn-outline" @click="router.push('/prevention')">
@@ -335,6 +452,31 @@ onMounted(() => {
   font-size: 12px;
   color: var(--color-text-muted);
   line-height: 1.5;
+}
+
+/* UV Trend Card */
+.trend-card {
+  margin-bottom: 20px;
+  text-align: center;
+}
+
+.trend-svg {
+  width: 100%;
+  display: block;
+  margin-top: 8px;
+}
+
+.tick-label {
+  font-size: 9px;
+  fill: var(--color-text-muted);
+}
+
+.trend-loading,
+.trend-empty {
+  font-size: 13px;
+  color: var(--color-text-muted);
+  padding: 24px 0;
+  text-align: center;
 }
 
 /* Dialog */
