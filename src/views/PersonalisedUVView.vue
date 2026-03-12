@@ -366,11 +366,11 @@ const xLabels = computed(() => {
         <polyline
           :points="polylinePoints"
           fill="none"
-          stroke="#ff9800"
+          :stroke="personalisedAdvice.color"
           stroke-width="2.5"
           stroke-linecap="round"
           stroke-linejoin="round"
-        />
+         />
 
         <circle
           v-for="pt in points"
@@ -378,7 +378,7 @@ const xLabels = computed(() => {
           :cx="pt.x"
           :cy="pt.y"
           r="2.5"
-          fill="#ff9800"
+          fill="personalisedAdvice.color"
         />
 
         <g v-for="label in xLabels" :key="label.label">
