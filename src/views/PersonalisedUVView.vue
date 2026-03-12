@@ -29,40 +29,15 @@ const daysInMonth = computed(() => {
   return Array.from({ length: days }, (_, i) => i + 1)
 })
 
-const skinAdviceMap = {
-  'Very Fair': {
-    risk: 'Very high sensitivity to UV exposure',
-    advice: 'Use SPF 50+, wear a hat, sunglasses, and cover exposed skin.',
-    color: '#d32f2f',
-  },
-  Fair: {
-    risk: 'High sensitivity to UV exposure',
-    advice: 'Use sunscreen and protective clothing when UV is moderate to high.',
-    color: '#ef6c00',
-  },
-  Medium: {
-    risk: 'Moderate sensitivity to UV exposure',
-    advice: 'Use sunscreen, sunglasses, and seek shade during peak UV time.',
-    color: '#f9a825',
-  },
-  Olive: {
-    risk: 'Moderate to lower sensitivity to UV exposure',
-    advice: 'Protection is still needed, especially in summer and midday.',
-    color: '#7cb342',
-  },
-  Brown: {
-    risk: 'Lower sensitivity to UV exposure',
-    advice: 'UV damage can still happen, so sunscreen and shade are important.',
-    color: '#43a047',
-  },
-  Dark: {
-    risk: 'Lower visible burning risk',
-    advice: 'Sun protection is still important for long-term skin health.',
-    color: '#1e88e5',
-  },
+// skin tone modifier
+const skinRiskModifier = {
+  'Very Fair': 2,
+  'Fair': 1,
+  'Medium': 0,
+  'Olive': -1,
+  'Brown': -2,
+  'Dark': -3,
 }
-
-const personalisedInfo = computed(() => skinAdviceMap[selectedSkinTone.value])
 
 const selectedRangeText = computed(() => {
   return `${selectedCity.value} · ${MONTH_NAMES[filterMonth.value - 1]} ${filterDay.value}, 2024 · ${pad(filterHour.value)}:00–${pad(filterHour.value)}:30`
@@ -97,12 +72,9 @@ async function fetchHeatTrend() {
 
     let parsed = raw
 
-    // case 1: Lambda response with body as JSON string
     if (raw && typeof raw.body === 'string') {
       parsed = JSON.parse(raw.body)
-    }
-    // case 2: Lambda response with body already parsed object
-    else if (raw && typeof raw.body === 'object' && raw.body !== null) {
+    } else if (raw && typeof raw.body === 'object' && raw.body !== null) {
       parsed = raw.body
     }
 
@@ -125,6 +97,62 @@ onMounted(() => {
   fetchHeatTrend()
 })
 
+// ---------- personalised advice ----------
+const uvValues = computed(() => trendRecords.value.map((r) => Number(r.uv_index) || 0))
+
+const avgUV = computed(() => {
+  if (!uvValues.value.length) return 0
+  const sum = uvValues.value.reduce((acc, value) => acc + value, 0)
+  return sum / uvValues.value.length
+})
+
+const effectiveUV = computed(() => {
+  const modifier = skinRiskModifier[selectedSkinTone.value] ?? 0
+  return avgUV.value + modifier
+})
+
+const personalisedAdvice = computed(() => {
+  const uv = effectiveUV.value
+
+  if (uv < 3) {
+    return {
+      risk: 'Low UV exposure risk',
+      advice: 'Minimal protection is needed, but sunglasses are still recommended outdoors.',
+      color: '#4caf50',
+    }
+  }
+
+  if (uv < 6) {
+    return {
+      risk: 'Moderate UV exposure risk',
+      advice: 'Use sunscreen, sunglasses, and basic sun protection when outside.',
+      color: '#ff9800',
+    }
+  }
+
+  if (uv < 8) {
+    return {
+      risk: 'High UV exposure risk',
+      advice: 'Apply SPF 50+ sunscreen, wear a hat, and seek shade during outdoor activities.',
+      color: '#f57c00',
+    }
+  }
+
+  if (uv < 11) {
+    return {
+      risk: 'Very high UV exposure risk',
+      advice: 'Use full sun protection and avoid staying outside too long during peak UV time.',
+      color: '#f44336',
+    }
+  }
+
+  return {
+    risk: 'Extreme UV exposure risk',
+    advice: 'Avoid direct sun exposure during peak hours and use maximum sun protection.',
+    color: '#9c27b0',
+  }
+})
+
 // ---------- chart ----------
 const VB_W = 320
 const VB_H = 180
@@ -132,7 +160,6 @@ const PAD = { left: 32, right: 16, top: 16, bottom: 32 }
 const PLOT_W = VB_W - PAD.left - PAD.right
 const PLOT_H = VB_H - PAD.top - PAD.bottom
 
-const uvValues = computed(() => trendRecords.value.map((r) => Number(r.uv_index) || 0))
 const maxUV = computed(() => Math.max(...uvValues.value, 1))
 
 const points = computed(() => {
@@ -179,7 +206,6 @@ const xLabels = computed(() => {
 
 <template>
   <div class="page">
-    <!-- Breadcrumb -->
     <div class="breadcrumb">
       <span class="crumb-link" @click="router.push('/')">
         <svg
@@ -204,7 +230,6 @@ const xLabels = computed(() => {
 
     <h1 class="page-title">Personalised UV Index</h1>
 
-    <!-- Settings -->
     <div class="card">
       <div class="card-title">Personalised UV Settings</div>
 
@@ -268,26 +293,27 @@ const xLabels = computed(() => {
       </p>
     </div>
 
-    <!-- Skin advice -->
     <div class="card">
       <div class="card-title">Personalised Skin Advice</div>
 
-      <div class="risk-heading" :style="{ color: personalisedInfo.color }">
-        {{ personalisedInfo.risk }}
+      <div class="risk-heading" :style="{ color: personalisedAdvice.color }">
+        {{ personalisedAdvice.risk }}
       </div>
 
       <p class="advice-text">
-        {{ personalisedInfo.advice }}
+        {{ personalisedAdvice.advice }}
       </p>
 
       <div class="info-list">
         <div class="info-item">Selected city: {{ selectedCity }}</div>
         <div class="info-item">Selected skin tone: {{ selectedSkinTone }}</div>
+        <div class="info-item">Average UV from real data: {{ avgUV.toFixed(2) }}</div>
+        <div class="info-item">Adjusted UV after skin tone: {{ effectiveUV.toFixed(2) }}</div>
         <div class="info-item">Data source: AWS deployed UV database</div>
+        <div class="info-item">Advice is calculated using UV trend data combined with selected skin tone.</div>
       </div>
     </div>
 
-    <!-- Real chart -->
     <div class="card">
       <div class="card-title">Real UV Trend Chart</div>
 
@@ -301,7 +327,6 @@ const xLabels = computed(() => {
         class="trend-svg"
         aria-label="Real UV line chart"
       >
-        <!-- grid -->
         <g v-for="tick in yTicks" :key="tick.label">
           <line
             :x1="PAD.left"
@@ -321,7 +346,6 @@ const xLabels = computed(() => {
           </text>
         </g>
 
-        <!-- axes -->
         <line
           :x1="PAD.left"
           :y1="PAD.top"
@@ -339,7 +363,6 @@ const xLabels = computed(() => {
           stroke-width="0.8"
         />
 
-        <!-- line -->
         <polyline
           :points="polylinePoints"
           fill="none"
@@ -349,7 +372,6 @@ const xLabels = computed(() => {
           stroke-linejoin="round"
         />
 
-        <!-- points -->
         <circle
           v-for="pt in points"
           :key="pt.time"
@@ -359,7 +381,6 @@ const xLabels = computed(() => {
           fill="#ff9800"
         />
 
-        <!-- x labels -->
         <g v-for="label in xLabels" :key="label.label">
           <text
             :x="label.x"
