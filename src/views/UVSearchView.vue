@@ -21,13 +21,23 @@ const heatTrendRecords = ref([])
 const heatTrendLoading = ref(false)
 
 
+function formatDateTime(date) {
+  const pad = (n) => String(n).padStart(2, '0')
+  return (
+    `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ` +
+    `${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`
+  )
+}
+
 async function fetchHeatTrend() {
   heatTrendLoading.value = true
   try {
+    const now = new Date()
+    const start = new Date(now.getTime() - 30 * 60 * 1000)
     const res = await fetch(HEAT_TREND_API, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ startDate: '2024-12-18 10:00:00', endDate: '2024-12-18 10:30:00' }),
+      body: JSON.stringify({ startDate: formatDateTime(start), endDate: formatDateTime(now) }),
     })
     if (!res.ok) return
     const data = await res.json()
