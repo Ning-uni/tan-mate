@@ -1,0 +1,504 @@
+<script setup>
+import { ref, computed, onMounted } from 'vue'
+import { useRouter } from 'vue-router'
+
+const router = useRouter()
+
+const HEAT_TREND_API = 'https://1dmsdrfft0.execute-api.ap-southeast-2.amazonaws.com/dev/heat-trend'
+
+// form state
+const selectedCity = ref('Melbourne')
+const selectedSkinTone = ref('Medium')
+const filterMonth = ref(12)
+const filterDay = ref(18)
+const filterHour = ref(10)
+
+// API state
+const trendLoading = ref(false)
+const trendError = ref('')
+const trendRecords = ref([])
+
+const cityOptions = ['Melbourne', 'Sydney', 'Brisbane', 'Perth', 'Adelaide', 'Hobart']
+const skinToneOptions = ['Very Fair', 'Fair', 'Medium', 'Olive', 'Brown', 'Dark']
+const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+
+const pad = (n) => String(n).padStart(2, '0')
+
+const daysInMonth = computed(() => {
+  const days = new Date(2024, filterMonth.value, 0).getDate()
+  return Array.from({ length: days }, (_, i) => i + 1)
+})
+
+const skinAdviceMap = {
+  'Very Fair': {
+    risk: 'Very high sensitivity to UV exposure',
+    advice: 'Use SPF 50+, wear a hat, sunglasses, and cover exposed skin.',
+    color: '#d32f2f',
+  },
+  Fair: {
+    risk: 'High sensitivity to UV exposure',
+    advice: 'Use sunscreen and protective clothing when UV is moderate to high.',
+    color: '#ef6c00',
+  },
+  Medium: {
+    risk: 'Moderate sensitivity to UV exposure',
+    advice: 'Use sunscreen, sunglasses, and seek shade during peak UV time.',
+    color: '#f9a825',
+  },
+  Olive: {
+    risk: 'Moderate to lower sensitivity to UV exposure',
+    advice: 'Protection is still needed, especially in summer and midday.',
+    color: '#7cb342',
+  },
+  Brown: {
+    risk: 'Lower sensitivity to UV exposure',
+    advice: 'UV damage can still happen, so sunscreen and shade are important.',
+    color: '#43a047',
+  },
+  Dark: {
+    risk: 'Lower visible burning risk',
+    advice: 'Sun protection is still important for long-term skin health.',
+    color: '#1e88e5',
+  },
+}
+
+const personalisedInfo = computed(() => skinAdviceMap[selectedSkinTone.value])
+
+const selectedRangeText = computed(() => {
+  return `${selectedCity.value} · ${MONTH_NAMES[filterMonth.value - 1]} ${filterDay.value}, 2024 · ${pad(filterHour.value)}:00–${pad(filterHour.value)}:30`
+})
+
+async function fetchHeatTrend() {
+  trendLoading.value = true
+  trendError.value = ''
+  trendRecords.value = []
+
+  try {
+    const m = pad(filterMonth.value)
+    const d = pad(filterDay.value)
+    const h = pad(filterHour.value)
+
+    const startDate = `2024-${m}-${d} ${h}:00:00`
+    const endDate = `2024-${m}-${d} ${h}:30:00`
+
+    const response = await fetch(HEAT_TREND_API, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ startDate, endDate }),
+    })
+
+    if (!response.ok) {
+      const errorDetails = await response.text()
+      throw new Error(`Server said: ${response.status} - ${errorDetails}`)
+    }
+
+    const raw = await response.json()
+    console.log('RAW API RESPONSE:', raw)
+
+    let parsed = raw
+
+    // case 1: Lambda response with body as JSON string
+    if (raw && typeof raw.body === 'string') {
+      parsed = JSON.parse(raw.body)
+    }
+    // case 2: Lambda response with body already parsed object
+    else if (raw && typeof raw.body === 'object' && raw.body !== null) {
+      parsed = raw.body
+    }
+
+    console.log('PARSED DATA:', parsed)
+
+    trendRecords.value = Array.isArray(parsed?.records) ? parsed.records : []
+
+    if (!trendRecords.value.length) {
+      trendError.value = 'No records returned from API.'
+    }
+  } catch (error) {
+    console.error('fetchHeatTrend error:', error)
+    trendError.value = error.message || 'Failed to load UV trend data.'
+  } finally {
+    trendLoading.value = false
+  }
+}
+
+onMounted(() => {
+  fetchHeatTrend()
+})
+
+// ---------- chart ----------
+const VB_W = 320
+const VB_H = 180
+const PAD = { left: 32, right: 16, top: 16, bottom: 32 }
+const PLOT_W = VB_W - PAD.left - PAD.right
+const PLOT_H = VB_H - PAD.top - PAD.bottom
+
+const uvValues = computed(() => trendRecords.value.map((r) => Number(r.uv_index) || 0))
+const maxUV = computed(() => Math.max(...uvValues.value, 1))
+
+const points = computed(() => {
+  const records = trendRecords.value
+  if (!records.length) return []
+
+  return records.map((r, i) => {
+    const uv = Number(r.uv_index) || 0
+    const x = PAD.left + (i / Math.max(records.length - 1, 1)) * PLOT_W
+    const y = PAD.top + PLOT_H - (uv / maxUV.value) * PLOT_H
+
+    return {
+      x,
+      y,
+      uv,
+      time: r.date_time.slice(11, 16),
+    }
+  })
+})
+
+const polylinePoints = computed(() => points.value.map((p) => `${p.x},${p.y}`).join(' '))
+
+const yTicks = computed(() => {
+  const max = maxUV.value
+  return [0, Math.round(max / 2), Math.round(max)].map((v) => ({
+    label: v,
+    y: PAD.top + PLOT_H - (v / max) * PLOT_H,
+  }))
+})
+
+const xLabels = computed(() => {
+  const pts = points.value
+  if (!pts.length) return []
+
+  const middleIndex = Math.floor((pts.length - 1) / 2)
+
+  return [
+    { x: pts[0].x, label: pts[0].time, anchor: 'start' },
+    { x: pts[middleIndex].x, label: pts[middleIndex].time, anchor: 'middle' },
+    { x: pts[pts.length - 1].x, label: pts[pts.length - 1].time, anchor: 'end' },
+  ]
+})
+</script>
+
+<template>
+  <div class="page">
+    <!-- Breadcrumb -->
+    <div class="breadcrumb">
+      <span class="crumb-link" @click="router.push('/')">
+        <svg
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+          <polyline points="9 22 9 12 15 12 15 22" />
+        </svg>
+      </span>
+      <span class="sep">›</span>
+      <span class="crumb-link" @click="router.push('/uv-search')">UV Search</span>
+      <span class="sep">›</span>
+      <span class="current">Personalised UV</span>
+    </div>
+
+    <h1 class="page-title">Personalised UV Index</h1>
+
+    <!-- Settings -->
+    <div class="card">
+      <div class="card-title">Personalised UV Settings</div>
+
+      <div class="form-group">
+        <label class="form-label">City</label>
+        <select v-model="selectedCity" class="form-select">
+          <option v-for="city in cityOptions" :key="city" :value="city">
+            {{ city }}
+          </option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Skin Tone</label>
+        <select v-model="selectedSkinTone" class="form-select">
+          <option v-for="tone in skinToneOptions" :key="tone" :value="tone">
+            {{ tone }}
+          </option>
+        </select>
+      </div>
+
+      <div class="filter-row">
+        <div class="filter-item">
+          <label class="form-label">Month</label>
+          <select v-model.number="filterMonth" class="form-select">
+            <option v-for="(name, i) in MONTH_NAMES" :key="i" :value="i + 1">
+              {{ name }}
+            </option>
+          </select>
+        </div>
+
+        <div class="filter-item">
+          <label class="form-label">Day</label>
+          <select v-model.number="filterDay" class="form-select">
+            <option v-for="d in daysInMonth" :key="d" :value="d">
+              {{ d }}
+            </option>
+          </select>
+        </div>
+
+        <div class="filter-item">
+          <label class="form-label">Hour</label>
+          <select v-model.number="filterHour" class="form-select">
+            <option v-for="h in 24" :key="h - 1" :value="h - 1">
+              {{ pad(h - 1) }}:00
+            </option>
+          </select>
+        </div>
+      </div>
+
+      <button class="btn btn-primary full-btn" @click="fetchHeatTrend">
+        Load Real UV Data
+      </button>
+
+      <p class="summary-text">
+        {{ selectedRangeText }}
+      </p>
+
+      <p class="privacy-note">
+        We do not store your personal data.
+      </p>
+    </div>
+
+    <!-- Skin advice -->
+    <div class="card">
+      <div class="card-title">Personalised Skin Advice</div>
+
+      <div class="risk-heading" :style="{ color: personalisedInfo.color }">
+        {{ personalisedInfo.risk }}
+      </div>
+
+      <p class="advice-text">
+        {{ personalisedInfo.advice }}
+      </p>
+
+      <div class="info-list">
+        <div class="info-item">Selected city: {{ selectedCity }}</div>
+        <div class="info-item">Selected skin tone: {{ selectedSkinTone }}</div>
+        <div class="info-item">Data source: AWS deployed UV database</div>
+      </div>
+    </div>
+
+    <!-- Real chart -->
+    <div class="card">
+      <div class="card-title">Real UV Trend Chart</div>
+
+      <div v-if="trendLoading" class="chart-state">Loading real database data…</div>
+      <div v-else-if="trendError" class="chart-state error">{{ trendError }}</div>
+      <div v-else-if="!points.length" class="chart-state">No trend data available</div>
+
+      <svg
+        v-else
+        :viewBox="`0 0 ${VB_W} ${VB_H}`"
+        class="trend-svg"
+        aria-label="Real UV line chart"
+      >
+        <!-- grid -->
+        <g v-for="tick in yTicks" :key="tick.label">
+          <line
+            :x1="PAD.left"
+            :y1="tick.y"
+            :x2="PAD.left + PLOT_W"
+            :y2="tick.y"
+            stroke="var(--color-border)"
+            stroke-width="0.6"
+          />
+          <text
+            :x="PAD.left - 4"
+            :y="tick.y + 3"
+            class="tick-label"
+            text-anchor="end"
+          >
+            {{ tick.label }}
+          </text>
+        </g>
+
+        <!-- axes -->
+        <line
+          :x1="PAD.left"
+          :y1="PAD.top"
+          :x2="PAD.left"
+          :y2="PAD.top + PLOT_H"
+          stroke="var(--color-border)"
+          stroke-width="0.8"
+        />
+        <line
+          :x1="PAD.left"
+          :y1="PAD.top + PLOT_H"
+          :x2="PAD.left + PLOT_W"
+          :y2="PAD.top + PLOT_H"
+          stroke="var(--color-border)"
+          stroke-width="0.8"
+        />
+
+        <!-- line -->
+        <polyline
+          :points="polylinePoints"
+          fill="none"
+          stroke="#ff9800"
+          stroke-width="2.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        />
+
+        <!-- points -->
+        <circle
+          v-for="pt in points"
+          :key="pt.time"
+          :cx="pt.x"
+          :cy="pt.y"
+          r="2.5"
+          fill="#ff9800"
+        />
+
+        <!-- x labels -->
+        <g v-for="label in xLabels" :key="label.label">
+          <text
+            :x="label.x"
+            :y="PAD.top + PLOT_H + 16"
+            class="tick-label"
+            :text-anchor="label.anchor"
+          >
+            {{ label.label }}
+          </text>
+        </g>
+      </svg>
+
+      <p class="chart-caption">
+        This chart uses live records returned from your AWS backend API.
+      </p>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.crumb-link {
+  cursor: pointer;
+  color: var(--color-text-muted);
+  display: flex;
+  align-items: center;
+}
+
+.current {
+  text-decoration: underline;
+}
+
+.card-title {
+  text-align: center;
+}
+
+.form-group {
+  margin-bottom: 16px;
+}
+
+.form-label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin-bottom: 8px;
+  color: var(--color-text);
+}
+
+.form-select {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 14px;
+  box-sizing: border-box;
+}
+
+.filter-row {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.filter-item {
+  flex: 1;
+}
+
+.full-btn {
+  width: 100%;
+  margin-bottom: 12px;
+}
+
+.summary-text,
+.privacy-note {
+  font-size: 13px;
+  color: var(--color-text-muted);
+  text-align: center;
+  line-height: 1.5;
+}
+
+.privacy-note {
+  margin-top: 8px;
+}
+
+.risk-heading {
+  font-size: 15px;
+  font-weight: 700;
+  margin-bottom: 12px;
+  text-align: center;
+}
+
+.advice-text {
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: center;
+  color: var(--color-text);
+  margin-bottom: 16px;
+}
+
+.info-list {
+  margin-top: 4px;
+}
+
+.info-item {
+  font-size: 13px;
+  color: var(--color-text-muted);
+  line-height: 1.5;
+  margin-bottom: 6px;
+  text-align: center;
+}
+
+.chart-state {
+  font-size: 13px;
+  color: var(--color-text-muted);
+  text-align: center;
+  padding: 24px 0;
+}
+
+.chart-state.error {
+  color: var(--color-danger);
+}
+
+.trend-svg {
+  width: 100%;
+  display: block;
+  margin-top: 8px;
+}
+
+.tick-label {
+  font-size: 8px;
+  fill: var(--color-text-muted);
+}
+
+.chart-caption {
+  font-size: 12px;
+  color: var(--color-text-muted);
+  text-align: center;
+  margin-top: 10px;
+  line-height: 1.5;
+}
+</style>
