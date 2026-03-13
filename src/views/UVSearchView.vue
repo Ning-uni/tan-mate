@@ -62,7 +62,7 @@ async function fetchHeatTrend() {
 // Chart geometry constants
 const VB_W = 300
 const VB_H = 120
-const PAD = { left: 28, right: 8, top: 10, bottom: 28 }
+const PAD = { left: 44, right: 8, top: 10, bottom: 28 }
 const PLOT_W = VB_W - PAD.left - PAD.right
 const PLOT_H = VB_H - PAD.top - PAD.bottom
 

@@ -52,7 +52,6 @@ function addToCalendar() {
 
 <template>
   <div class="page">
-    <!-- Breadcrumb -->
     <div class="breadcrumb">
       <span class="crumb-link" @click="router.push('/')">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -81,25 +80,43 @@ function addToCalendar() {
           <label class="form-label">Reminder duration</label>
           <div class="duration-row">
             <div class="duration-field">
-              <input v-model.number="durationHours" type="number" min="0" max="12" step="1" class="form-input" />
+              <input
+                v-model.number="durationHours"
+                type="number"
+                min="0"
+                max="12"
+                step="1"
+                class="form-input"
+              />
               <span class="duration-unit">hr</span>
             </div>
+
             <div class="duration-field">
-              <input v-model.number="durationMinutes" type="number" min="0" max="59" step="5" class="form-input" />
+              <input
+                v-model.number="durationMinutes"
+                type="number"
+                min="0"
+                max="59"
+                step="5"
+                class="form-input"
+              />
               <span class="duration-unit">min</span>
             </div>
           </div>
         </div>
       </div>
-
-      <div class="submit-row">
-        <button class="btn btn-primary submit-btn" @click="setReminder">🔔 Set Sunscreen Reminder</button>
-      </div>
     </div>
 
-    <button class="btn btn-outline mt-4" @click="router.push('/')">Back to Home</button>
+    <div class="button-stack">
+      <button class="btn btn-primary" @click="setReminder">
+        🔔 Set Sunscreen Reminder
+      </button>
 
-    <!-- Modal -->
+      <button class="btn btn-outline" @click="router.push('/')">
+        Back to Home
+      </button>
+    </div>
+
     <Teleport to="body">
       <div v-if="showModal" class="modal-overlay" @click.self="showModal = false">
         <div class="modal">
@@ -130,7 +147,10 @@ function addToCalendar() {
               </svg>
               Add to Calendar
             </button>
-            <button class="btn btn-outline" @click="showModal = false">Close</button>
+
+            <button class="btn btn-outline" @click="showModal = false">
+              Close
+            </button>
           </div>
         </div>
       </div>
@@ -152,6 +172,11 @@ function addToCalendar() {
 
 .sep-ellipsis {
   color: var(--color-text-muted);
+}
+
+.form-row {
+  display: flex;
+  flex-direction: column;
 }
 
 .duration-row {
@@ -177,15 +202,17 @@ function addToCalendar() {
   white-space: nowrap;
 }
 
-.form-row {
+.button-stack {
   display: flex;
   flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  margin-top: 24px;
 }
 
-.submit-row {
-  display: flex;
-  justify-content: center;
-  margin-top: 20px;
+.button-stack .btn {
+  width: 100%;
+  max-width: 420px;
 }
 
 /* Modal */
@@ -279,11 +306,6 @@ function addToCalendar() {
   .form-row .form-group {
     flex: 1;
     margin-bottom: 0;
-  }
-
-  .submit-btn {
-    width: auto;
-    min-width: 240px;
   }
 }
 </style>
