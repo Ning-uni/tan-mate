@@ -5,22 +5,11 @@ import { useRouter } from 'vue-router'
 const router = useRouter()
 
 const selectedSkinTone = ref('')
-const selectedState = ref('')
+const selectedCity = ref('')
 const selectedYear = ref('')
 
-const skinTones = ['Light', 'Fair', 'Medium', 'Dark', 'Olive', 'Very Dark']
-
-const states = [
-  'Victoria',
-  'New South Wales',
-  'Queensland',
-  'Western Australia',
-  'South Australia',
-  'Tasmania',
-  'Australian Capital Territory',
-  'Northern Territory',
-]
-
+const skinTones = ['Light', 'Fair', 'Medium', 'Olive', 'Dark', 'Very Dark']
+const cities = ['Melbourne', 'Sydney', 'Brisbane', 'Perth', 'Adelaide', 'Hobart']
 const years = ['2024', '2023', '2022', '2021', '2020', '2019']
 
 const showResult = () => {
@@ -28,7 +17,7 @@ const showResult = () => {
     path: '/awareness-result',
     query: {
       skinTone: selectedSkinTone.value,
-      state: selectedState.value,
+      city: selectedCity.value,
       year: selectedYear.value,
     },
   })
@@ -40,12 +29,11 @@ const showResult = () => {
     <div class="breadcrumb">
       <span class="breadcrumb-home" @click="router.push('/')">⌂</span>
       <span class="breadcrumb-sep">›</span>
-      <span class="breadcrumb-current">Skin Chart</span>
+      <span class="breadcrumb-current">Awareness</span>
     </div>
 
     <h1 class="page-title">Skin Chart</h1>
 
-    <!-- Risk Chart Card -->
     <div class="card chart-card">
       <div class="chart-grid">
         <div class="chart-header">UV Index</div>
@@ -76,7 +64,6 @@ const showResult = () => {
 
     <h2 class="section-title">How UV Affects Your Skin?</h2>
 
-    <!-- Step 1 -->
     <div class="card step-card">
       <p class="step-title">Step 1: Select your skin tone</p>
       <div class="skin-grid">
@@ -96,22 +83,20 @@ const showResult = () => {
       </div>
     </div>
 
-    <!-- Step 2 -->
     <div class="card step-card">
-      <p class="step-title">Step 2: Select your state</p>
-      <select v-model="selectedState" class="form-select">
-        <option disabled value="">Select your state</option>
+      <p class="step-title">Step 2: Select your city</p>
+      <select v-model="selectedCity" class="form-select">
+        <option disabled value="">Select your city</option>
         <option
-          v-for="state in states"
-          :key="state"
-          :value="state"
+          v-for="city in cities"
+          :key="city"
+          :value="city"
         >
-          {{ state }}
+          {{ city }}
         </option>
       </select>
     </div>
 
-    <!-- Step 3 -->
     <div class="card step-card">
       <p class="step-title">Step 3: Select a year</p>
       <select v-model="selectedYear" class="form-select">
@@ -128,7 +113,7 @@ const showResult = () => {
 
     <button
       class="btn btn-outline result-btn"
-      :disabled="!selectedSkinTone || !selectedState || !selectedYear"
+      :disabled="!selectedSkinTone || !selectedCity || !selectedYear"
       @click="showResult"
     >
       Show Result
