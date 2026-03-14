@@ -134,6 +134,7 @@ body {
   cursor: pointer;
   transition: all 0.15s ease;
   border: none;
+  box-sizing: border-box;
 
   width: 100%;
   max-width: 380px;
