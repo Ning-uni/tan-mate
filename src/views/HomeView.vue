@@ -27,9 +27,28 @@ const router = useRouter()
         Protect your skin from harmful UV radiation.<br />
         Tap the button to check the UV level at your current location.
       </p>
-      <button class="btn btn-outline" @click="router.push('/uv-search')">Check My UV Index</button>
+      <button class="btn btn-outline" @click="router.push('/uv-search')">
+        Check My UV Index
+      </button>
     </div>
 
+    <!-- Flow 2 Card -->
+    <div class="card home-card">
+      <div class="home-card-icon">
+        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M4 10V14C4 14.6 4.4 15 5 15H7L11 19V5L7 9H5C4.4 9 4 9.4 4 10Z" fill="#C86200" />
+          <path d="M15 9C16.2 9.8 17 11.2 17 12.5C17 13.8 16.2 15.2 15 16" stroke="#C86200" stroke-width="2" stroke-linecap="round" />
+          <path d="M17 6.5C19 8 20 10.1 20 12.5C20 14.9 19 17 17 18.5" stroke="#C86200" stroke-width="2" stroke-linecap="round" />
+        </svg>
+      </div>
+      <p class="home-card-text">
+        Learn how UV affects different skin tones.<br />
+        Tap the button to check your skin risk by skin tone, location, and year.
+      </p>
+      <button class="btn btn-outline" @click="router.push('/skin-chart')">
+        Check Your Skin Risk
+      </button>
+    </div>
   </div>
 </template>
 
@@ -39,6 +58,7 @@ const router = useRouter()
 .home-card {
   text-align: center;
   padding: 28px 20px 20px;
+  margin-bottom: 18px;
 }
 
 .home-card-icon {
