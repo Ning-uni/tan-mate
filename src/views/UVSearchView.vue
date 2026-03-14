@@ -602,5 +602,7 @@ onMounted(() => {
 
 .dialog-btn {
   flex: 1;
+  margin: 0;
+  max-width: none;
 }
 </style>
