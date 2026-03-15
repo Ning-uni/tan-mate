@@ -5,6 +5,7 @@ import { store } from '../store.js'
 import { getWeatherDesc, getUVInfo } from '../composables/uvHelpers.js'
 import { MONTH_NAMES } from '../constants.js'
 import { API } from '../config/api.js'
+import Breadcrumb from '../components/Breadcrumb.vue'
 
 const router = useRouter()
 const status = ref('requesting') // requesting | loading | ready | error
@@ -215,17 +216,7 @@ onMounted(() => {
   </div>
 
   <div class="page">
-    <!-- Breadcrumb -->
-    <div class="breadcrumb">
-      <span class="breadcrumb-home" @click="router.push('/')">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-          <polyline points="9 22 9 12 15 12 15 22" />
-        </svg>
-      </span>
-      <span class="sep">›</span>
-      <span class="current">UV Search</span>
-    </div>
+    <Breadcrumb :crumbs="[{ label: 'UV Search', current: true }]" />
 
     <!-- Loading state -->
     <div v-if="status === 'requesting' || status === 'loading'" class="state-center">
@@ -389,16 +380,6 @@ onMounted(() => {
   line-height: 1.5;
 }
 
-.breadcrumb-home {
-  cursor: pointer;
-  color: var(--color-text-muted);
-  display: flex;
-  align-items: center;
-}
-
-.current {
-  text-decoration: underline;
-}
 
 .location-header {
   margin-bottom: 20px;

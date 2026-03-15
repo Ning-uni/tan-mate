@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { store } from '../store.js'
 import { getUVInfo, getSunscreenPumps, getClothingGuide } from '../composables/uvHelpers.js'
+import Breadcrumb from '../components/Breadcrumb.vue'
 
 const router = useRouter()
 
@@ -23,28 +24,7 @@ function tagClass(priority) {
 
 <template>
   <div class="page">
-    <!-- Breadcrumb -->
-    <div class="breadcrumb">
-      <span class="crumb-link" @click="router.push('/')">
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
-          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-          <polyline points="9 22 9 12 15 12 15 22" />
-        </svg>
-      </span>
-      <span class="sep">›</span>
-      <span class="crumb-link" @click="router.push('/uv-search')">UV Search</span>
-      <span class="sep">›</span>
-      <span class="current">Prevention</span>
-    </div>
+    <Breadcrumb :crumbs="[{ label: 'UV Search', path: '/uv-search' }, { label: 'Prevention', current: true }]" />
 
     <h1 class="page-title">Prevention Plan</h1>
 
@@ -102,17 +82,6 @@ function tagClass(priority) {
 </template>
 
 <style scoped>
-.crumb-link {
-  cursor: pointer;
-  color: var(--color-text-muted);
-  display: flex;
-  align-items: center;
-}
-
-.current {
-  text-decoration: underline;
-}
-
 .uv-display {
   font-size: 16px;
   margin-bottom: 12px;

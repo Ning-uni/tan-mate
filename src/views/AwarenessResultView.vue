@@ -4,6 +4,7 @@ import { useRouter, useRoute } from 'vue-router'
 import axios from 'axios'
 import { MONTH_NAMES } from '../constants.js'
 import { API } from '../config/api.js'
+import Breadcrumb from '../components/Breadcrumb.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -115,18 +116,7 @@ const goToPrevention = () => {
 
 <template>
   <div class="page">
-    <div class="breadcrumb">
-      <span class="crumb-link" @click="router.push('/')">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-          <polyline points="9 22 9 12 15 12 15 22" />
-        </svg>
-      </span>
-      <span class="sep">›</span>
-      <span class="crumb-link" @click="router.push('/skin-chart')">Awareness</span>
-      <span class="sep">›</span>
-      <span class="current">Result</span>
-    </div>
+    <Breadcrumb :crumbs="[{ label: 'Awareness', path: '/skin-chart' }, { label: 'Result', current: true }]" />
 
     <h1 class="page-title">UV Trend Result</h1>
 
@@ -239,13 +229,6 @@ const goToPrevention = () => {
 </template>
 
 <style scoped>
-.crumb-link {
-  cursor: pointer;
-  color: var(--color-text-muted);
-  display: flex;
-  align-items: center;
-}
-.current { text-decoration: underline; }
 .card-title { text-align: center; margin-bottom: 8px; }
 
 .summary-card {
