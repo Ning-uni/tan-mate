@@ -15,6 +15,16 @@ const router = createRouter({
   name: 'personalised-uv',
   component: () => import('../views/PersonalisedUVView.vue'),
   },
+ {
+  path: '/awareness-result',
+  name: 'awareness-result',
+  component: () => import('../views/AwarenessResultView.vue'),
+},
+    {
+    path: '/skin-chart',
+    name: 'skin-chart',
+    component: () => import('../views/SkinChartView.vue')
+    },
     { path: '/reminder', name: 'reminder', component: () => import('../views/ReminderView.vue') },
     {
       path: '/awareness',
