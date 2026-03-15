@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 import { store } from '../store.js'
 import { getWeatherDesc, getUVInfo } from '../composables/uvHelpers.js'
 import { MONTH_NAMES } from '../constants.js'
+import { API } from '../config/api.js'
 
 const router = useRouter()
 const status = ref('requesting') // requesting | loading | ready | error
@@ -17,7 +18,6 @@ const gaugePosition = computed(() => {
 })
 
 // UV Trend Chart
-const HEAT_TREND_API = 'https://1dmsdrfft0.execute-api.ap-southeast-2.amazonaws.com/dev/heat-trend'
 const heatTrendRecords = ref([])
 const heatTrendLoading = ref(false)
 
@@ -43,7 +43,7 @@ async function fetchHeatTrend() {
     const h = pad(filterHour.value)
     const startDate = `2024-${m}-${d} ${h}:00:00`
     const endDate   = `2024-${m}-${d} ${h}:59:00`
-    const res = await fetch(HEAT_TREND_API, {
+    const res = await fetch(API.HEAT_TREND, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ startDate, endDate }),

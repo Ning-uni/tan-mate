@@ -2,6 +2,7 @@
 import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
+import { API } from '../config/api.js'
 
 const router = useRouter()
 
@@ -14,12 +15,11 @@ const skinTones = ['Light', 'Fair', 'Medium', 'Olive', 'Dark', 'Very Dark']
 const cities = ref([])
 const years = ref([])
 
-const CLOUDFRONT_URL = 'https://d3iem3sufxw3fg.cloudfront.net/city_year_dropdowns.json'
 
 async function initDropdowns() {
   dropdownLoading.value = true
   try {
-    const response = await axios.get(CLOUDFRONT_URL)
+    const response = await axios.get(API.CITY_YEAR_DROPDOWNS)
     const data = response.data.city_year_dropdowns
     cities.value = data.cities
     years.value = data.years

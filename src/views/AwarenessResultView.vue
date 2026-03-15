@@ -3,11 +3,10 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import axios from 'axios'
 import { MONTH_NAMES } from '../constants.js'
+import { API } from '../config/api.js'
 
 const router = useRouter()
 const route = useRoute()
-
-const TREND_STAT_API = 'https://1dmsdrfft0.execute-api.ap-southeast-2.amazonaws.com/dev/trend-stat'
 
 const selectedCity = ref(route.query.city || '')
 const selectedSkinTone = ref(route.query.skinTone || '')
@@ -24,7 +23,7 @@ async function fetchTrendData() {
   loading.value = true
   error.value = ''
   try {
-    const res = await axios.get(TREND_STAT_API, {
+    const res = await axios.get(API.TREND_STAT, {
       params: { city_name: selectedCity.value, year: selectedYear.value }
     })
     const raw = res.data
