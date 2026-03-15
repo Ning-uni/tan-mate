@@ -112,6 +112,16 @@ const uvColor = (uv) => {
 const goToPrevention = () => {
   router.push({ path: '/prevention' })
 }
+
+// --- Donut chart ---
+const DONUT_R = 50
+const donutCircumference = 2 * Math.PI * DONUT_R
+
+const deathsArc = computed(() => {
+  if (!cancerSummary.value) return 0
+  const ratio = parseInt(cancerSummary.value.total_deaths) / parseInt(cancerSummary.value.total_incidents)
+  return ratio * donutCircumference
+})
 </script>
 
 <template>
@@ -196,22 +206,46 @@ const goToPrevention = () => {
       <div v-if="!cancerSummary" class="chart-state">
         No cancer data available for this city / year.
       </div>
-      <div v-else class="stat-grid">
-        <div class="stat-item">
-          <div class="stat-value">{{ parseInt(cancerSummary.total_incidents).toLocaleString() }}</div>
-          <div class="stat-label">Total Incidents</div>
+      <div v-else class="cancer-combo">
+        <svg viewBox="0 0 140 140" class="donut-svg">
+          <!-- survival ring -->
+          <circle cx="70" cy="70" r="50" fill="none" stroke="#FFE5CC" stroke-width="18" />
+          <!-- deaths arc -->
+          <circle
+            cx="70" cy="70" r="50" fill="none"
+            stroke="#E53935" stroke-width="18"
+            :stroke-dasharray="`${deathsArc} ${donutCircumference}`"
+            transform="rotate(-90 70 70)"
+          />
+          <text x="70" y="64" text-anchor="middle" class="donut-rate">{{ cancerSummary.mortality_rate }}%</text>
+          <text x="70" y="78" text-anchor="middle" class="donut-sub">Mortality Rate</text>
+        </svg>
+
+        <div class="donut-legend">
+          <div class="legend-item">
+            <span class="legend-dot" style="background:#FFE5CC"></span>
+            <span class="legend-label">Survived</span>
+          </div>
+          <div class="legend-item">
+            <span class="legend-dot" style="background:#E53935"></span>
+            <span class="legend-label">Deaths</span>
+          </div>
         </div>
-        <div class="stat-item">
-          <div class="stat-value">{{ parseInt(cancerSummary.total_deaths).toLocaleString() }}</div>
-          <div class="stat-label">Total Deaths</div>
+
+        <div class="cancer-stats-row">
+          <div class="cancer-stat">
+            <div class="cstat-value">{{ parseInt(cancerSummary.total_incidents).toLocaleString() }}</div>
+            <div class="cstat-label">Total Incidents</div>
+          </div>
+          <div class="cancer-stat">
+            <div class="cstat-value cstat-red">{{ parseInt(cancerSummary.total_deaths).toLocaleString() }}</div>
+            <div class="cstat-label">Total Deaths</div>
+          </div>
         </div>
-        <div class="stat-item stat-wide">
-          <div class="stat-value stat-rate">{{ cancerSummary.mortality_rate }}%</div>
-          <div class="stat-label">Mortality Rate</div>
-        </div>
-        <div class="stat-item stat-full">
-          <div class="stat-label">Most Common Type</div>
-          <div class="stat-type">{{ cancerSummary.highest_type }}</div>
+
+        <div class="cancer-type">
+          <span class="type-label">Most Common Type</span>
+          <span class="type-value">{{ cancerSummary.highest_type }}</span>
         </div>
       </div>
     </div>
@@ -258,37 +292,83 @@ const goToPrevention = () => {
 .trend-svg { width: 100%; display: block; margin-top: 4px; }
 .tick-label { font-size: 7px; fill: var(--color-text-muted); }
 
-.stat-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+.cancer-combo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
   gap: 12px;
   margin-top: 8px;
 }
-.stat-item {
+.donut-svg {
+  width: 160px;
+  height: 160px;
+}
+.donut-rate {
+  font-size: 20px;
+  font-weight: 800;
+  fill: #E53935;
+}
+.donut-sub {
+  font-size: 8px;
+  fill: var(--color-text-muted);
+}
+.donut-legend {
+  display: flex;
+  gap: 16px;
+}
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--color-text-muted);
+}
+.legend-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid var(--color-border);
+}
+.cancer-stats-row {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+}
+.cancer-stat {
+  flex: 1;
   background: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: 10px;
   padding: 12px;
   text-align: center;
 }
-.stat-wide { grid-column: span 2; }
-.stat-full { grid-column: span 2; }
-.stat-value {
-  font-size: 22px;
+.cstat-value {
+  font-size: 20px;
   font-weight: 800;
   color: var(--color-heading);
 }
-.stat-rate { color: #f44336; }
-.stat-label {
+.cstat-red { color: #E53935; }
+.cstat-label {
   font-size: 11px;
   color: var(--color-text-muted);
   margin-top: 4px;
 }
-.stat-type {
+.cancer-type {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border);
+  width: 100%;
+}
+.type-label {
+  font-size: 11px;
+  color: var(--color-text-muted);
+}
+.type-value {
   font-size: 13px;
   font-weight: 600;
   color: var(--color-text);
-  margin-top: 6px;
 }
 
 .facts-card { padding: 18px 16px; margin-bottom: 18px; }
