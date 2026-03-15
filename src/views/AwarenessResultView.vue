@@ -13,11 +13,10 @@ const selectedCity = ref(route.query.city || '')
 const selectedSkinTone = ref(route.query.skinTone || '')
 const selectedYear = ref(route.query.year || '')
 
-const loading = ref(false)
+const loading = ref(false ) 
 const error = ref('')
 const uvTrend = ref([])
 const cancerSummary = ref(null)
-
 
 async function fetchTrendData() {
   if (!selectedCity.value || !selectedYear.value) return
@@ -102,11 +101,11 @@ const yTicks = computed(() => {
 })
 
 const uvColor = (uv) => {
-  if (uv < 1.0) return '#FFE500'  // Low
-  if (uv < 1.5) return '#FFC200'  // Moderate
-  if (uv < 2.0) return '#FF8C00'  // High
-  if (uv < 2.5) return '#FF4500'  // Very High
-  return '#E53935'                // Extreme
+  if (uv < 1.0) return '#FFE500'
+  if (uv < 1.5) return '#FFC200'
+  if (uv < 2.0) return '#FF8C00'
+  if (uv < 2.5) return '#FF4500'
+  return '#E53935'
 }
 
 const goToPrevention = () => {
@@ -125,12 +124,16 @@ const deathsArc = computed(() => {
 </script>
 
 <template>
-  <div class="page">
+  <div class="page result-page">
+    <div class="bg-overlay"></div>
+    <div class="floating floating-1"></div>
+    <div class="floating floating-2"></div>
+
     <Breadcrumb :crumbs="[{ label: 'Awareness', path: '/skin-chart' }, { label: 'Result', current: true }]" />
 
     <h1 class="page-title">UV Trend Result</h1>
 
-    <div class="card summary-card">
+    <div class="card summary-card glass-card">
       <div class="summary-row">
         <span class="summary-label">Skin Tone:</span>
         <span class="summary-value">{{ selectedSkinTone }}</span>
@@ -145,7 +148,7 @@ const deathsArc = computed(() => {
       </div>
     </div>
 
-    <div class="card">
+    <div class="card glass-card">
       <div class="card-title">Monthly UV Index</div>
 
       <div v-if="loading" class="chart-state">Loading data…</div>
@@ -166,7 +169,7 @@ const deathsArc = computed(() => {
           :key="bar.label"
           :x="bar.x" :y="bar.y" :width="bar.w" :height="bar.h"
           :fill="uvColor(bar.uv)"
-          rx="2"
+          rx="4"
         />
 
         <text
@@ -201,16 +204,14 @@ const deathsArc = computed(() => {
       </div>
     </div>
 
-    <div class="card">
+    <div class="card glass-card">
       <div class="card-title">Cancer Statistics</div>
       <div v-if="!cancerSummary" class="chart-state">
         No cancer data available for this city / year.
       </div>
       <div v-else class="cancer-combo">
         <svg viewBox="0 0 140 140" class="donut-svg">
-          <!-- survival ring -->
           <circle cx="70" cy="70" r="50" fill="none" stroke="#FFE5CC" stroke-width="18" />
-          <!-- deaths arc -->
           <circle
             cx="70" cy="70" r="50" fill="none"
             stroke="#E53935" stroke-width="18"
@@ -250,7 +251,7 @@ const deathsArc = computed(() => {
       </div>
     </div>
 
-    <div class="card facts-card">
+    <div class="card facts-card glass-card">
       <p class="facts-intro">All skin tones can be damaged by UV exposure.</p>
       <ul class="facts-list">
         <li>Australia has one of the highest skin cancer rates globally.</li>
@@ -259,151 +260,170 @@ const deathsArc = computed(() => {
       </ul>
     </div>
 
-    <button class="btn btn-outline" @click="goToPrevention">
+    <button class="btn btn-outline result-btn" @click="goToPrevention">
       See Prevention Plan
     </button>
   </div>
 </template>
 
 <style scoped>
-.card-title { text-align: center; margin-bottom: 8px; }
+.result-page {
+  position: relative;
+  min-height: 100vh;
+  overflow: hidden;
+  padding-bottom: 36px;
+  background:
+    linear-gradient(135deg, rgba(255, 239, 233, 0.96), rgba(255, 246, 242, 0.92)),
+    url('https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1600&q=80')
+      center/cover no-repeat;
+}
+
+.bg-overlay {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 18% 18%, rgba(250, 115, 5, 0.14), transparent 28%),
+    radial-gradient(circle at 82% 24%, rgba(255, 180, 120, 0.14), transparent 30%),
+    radial-gradient(circle at 50% 78%, rgba(255, 217, 190, 0.12), transparent 32%);
+  animation: pulseBg 8s ease-in-out infinite alternate;
+  pointer-events: none;
+}
+
+.floating {
+  position: absolute;
+  border-radius: 999px;
+  filter: blur(10px);
+  opacity: 0.24;
+  pointer-events: none;
+}
+
+.floating-1 {
+  width: 200px;
+  height: 200px;
+  top: 130px;
+  left: 4%;
+  background: rgba(255, 176, 128, 0.42);
+  animation: floatMove 7s ease-in-out infinite;
+}
+
+.floating-2 {
+  width: 240px;
+  height: 240px;
+  right: 4%;
+  bottom: 120px;
+  background: rgba(250, 115, 5, 0.18);
+  animation: floatMove 9s ease-in-out infinite 1.4s;
+}
+
+.page-title {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  font-size: 2.1rem;
+  line-height: 1.2;
+  font-weight: 900;
+  color: #6c3000;
+  margin: 8px 0 22px;
+  text-shadow: 0 2px 12px rgba(255, 255, 255, 0.5);
+}
+
+.glass-card {
+  position: relative;
+  z-index: 1;
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(250, 115, 5, 0.22);
+  border-radius: 22px;
+  box-shadow:
+    0 10px 30px rgba(124, 77, 36, 0.1),
+    0 4px 14px rgba(250, 115, 5, 0.08);
+  transition:
+    transform 0.3s ease,
+    box-shadow 0.3s ease,
+    border-color 0.3s ease;
+}
+
+.glass-card:hover {
+  transform: translateY(-4px);
+  box-shadow:
+    0 16px 36px rgba(124, 77, 36, 0.14),
+    0 6px 18px rgba(250, 115, 5, 0.12);
+  border-color: rgba(250, 115, 5, 0.35);
+}
+
+.card-title {
+  text-align: center;
+  margin-bottom: 12px;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #6a2f00;
+}
 
 .summary-card {
-  padding: 16px;
-  margin-bottom: 16px;
+  padding: 18px 18px 10px;
+  margin-bottom: 18px;
 }
+
 .summary-row {
   display: flex;
   align-items: center;
+  justify-content: space-between;
   gap: 8px;
-  margin-bottom: 10px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  background: rgba(255, 248, 243, 0.78);
+  border: 1px solid rgba(232, 161, 116, 0.18);
+  border-radius: 14px;
   font-size: 15px;
 }
-.summary-label { font-weight: 700; color: var(--color-text); }
-.summary-value { color: var(--color-heading); text-transform: capitalize; }
+
+.summary-label {
+  font-weight: 800;
+  color: #8b4f28;
+}
+
+.summary-value {
+  color: #5b2a08;
+  text-transform: capitalize;
+  font-weight: 700;
+}
 
 .chart-state {
   font-size: 13px;
-  color: var(--color-text-muted);
+  color: #8d6a55;
   text-align: center;
-  padding: 24px 0;
-}
-.chart-state.error { color: var(--color-danger); }
-.trend-svg { width: 100%; display: block; margin-top: 4px; }
-.tick-label { font-size: 7px; fill: var(--color-text-muted); }
-
-.cancer-combo {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 12px;
-  margin-top: 8px;
-}
-.donut-svg {
-  width: 160px;
-  height: 160px;
-}
-.donut-rate {
-  font-size: 20px;
-  font-weight: 800;
-  fill: #E53935;
-}
-.donut-sub {
-  font-size: 8px;
-  fill: var(--color-text-muted);
-}
-.donut-legend {
-  display: flex;
-  gap: 16px;
-}
-.legend-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 12px;
-  color: var(--color-text-muted);
-}
-.legend-dot {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  border: 1px solid var(--color-border);
-}
-.cancer-stats-row {
-  display: flex;
-  gap: 12px;
-  width: 100%;
-}
-.cancer-stat {
-  flex: 1;
-  background: var(--color-surface);
-  border: 1px solid var(--color-border);
-  border-radius: 10px;
-  padding: 12px;
-  text-align: center;
-}
-.cstat-value {
-  font-size: 20px;
-  font-weight: 800;
-  color: var(--color-heading);
-}
-.cstat-red { color: #E53935; }
-.cstat-label {
-  font-size: 11px;
-  color: var(--color-text-muted);
-  margin-top: 4px;
-}
-.cancer-type {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  padding-top: 8px;
-  border-top: 1px solid var(--color-border);
-  width: 100%;
-}
-.type-label {
-  font-size: 11px;
-  color: var(--color-text-muted);
-}
-.type-value {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--color-text);
+  padding: 28px 0;
 }
 
-.facts-card { padding: 18px 16px; margin-bottom: 18px; }
-.facts-intro {
-  text-align: center;
-  font-size: 14px;
-  line-height: 1.6;
-  margin-bottom: 16px;
-  font-style: italic;
-  color: var(--color-text);
+.chart-state.error {
+  color: #d63b2f;
+  font-weight: 700;
 }
-.facts-list { padding-left: 20px; margin: 0; }
-.facts-list li {
-  font-size: 14px;
-  line-height: 1.7;
-  color: var(--color-text);
-  margin-bottom: 10px;
-}
-.result-btn {
+
+.trend-svg {
+  width: 100%;
   display: block;
-  width: 180px;
-  margin: 8px auto 0;
+  margin-top: 6px;
+}
+
+.tick-label {
+  font-size: 7px;
+  fill: #8b6a58;
+  font-weight: 600;
 }
 
 .range-filter {
-  margin-top: 14px;
-  padding-top: 12px;
-  border-top: 1px solid var(--color-border);
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(223, 193, 172, 0.7);
 }
 
 .range-label {
   text-align: center;
   font-size: 13px;
-  font-weight: 700;
-  color: var(--color-heading);
+  font-weight: 800;
+  color: #6a2f00;
   margin-bottom: 16px;
 }
 
@@ -419,20 +439,21 @@ const deathsArc = computed(() => {
   top: 50%;
   left: 0;
   right: 0;
-  height: 4px;
-  background: var(--color-border);
-  border-radius: 2px;
+  height: 6px;
+  background: #f1d7c5;
+  border-radius: 999px;
   transform: translateY(-50%);
 }
 
 .slider-track-fill {
   position: absolute;
   top: 50%;
-  height: 4px;
-  background: var(--color-primary, #fa7305);
-  border-radius: 2px;
+  height: 6px;
+  background: linear-gradient(90deg, #ffa14d, #fa7305);
+  border-radius: 999px;
   transform: translateY(-50%);
   pointer-events: none;
+  box-shadow: 0 2px 8px rgba(250, 115, 5, 0.18);
 }
 
 .slider {
@@ -452,34 +473,250 @@ const deathsArc = computed(() => {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: var(--color-primary, #fa7305);
+  background: #fa7305;
   border: 2px solid #fff;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.18);
   pointer-events: all;
   cursor: pointer;
+  transition: transform 0.2s ease;
+}
+
+.slider::-webkit-slider-thumb:hover {
+  transform: scale(1.12);
 }
 
 .slider::-moz-range-thumb {
   width: 18px;
   height: 18px;
   border-radius: 50%;
-  background: var(--color-primary, #fa7305);
+  background: #fa7305;
   border: 2px solid #fff;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.18);
   pointer-events: all;
   cursor: pointer;
 }
 
-.slider-end { z-index: 2; }
-.slider-start { z-index: 1; }
+.slider-end {
+  z-index: 2;
+}
+
+.slider-start {
+  z-index: 1;
+}
 
 .range-months {
   display: flex;
   justify-content: space-between;
-  margin-top: 8px;
+  margin-top: 10px;
   font-size: 12px;
-  font-weight: 600;
-  color: var(--color-text);
+  font-weight: 700;
+  color: #8b4f28;
   padding: 0 2px;
+}
+
+.cancer-combo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin-top: 8px;
+}
+
+.donut-svg {
+  width: 170px;
+  height: 170px;
+  filter: drop-shadow(0 8px 16px rgba(229, 57, 53, 0.08));
+}
+
+.donut-rate {
+  font-size: 20px;
+  font-weight: 900;
+  fill: #E53935;
+}
+
+.donut-sub {
+  font-size: 8px;
+  fill: #8d6a55;
+}
+
+.donut-legend {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #8d6a55;
+  font-weight: 600;
+}
+
+.legend-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 1px solid rgba(196, 149, 117, 0.4);
+}
+
+.cancer-stats-row {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+}
+
+.cancer-stat {
+  flex: 1;
+  background: rgba(255, 248, 243, 0.82);
+  border: 1px solid rgba(232, 161, 116, 0.2);
+  border-radius: 16px;
+  padding: 14px 12px;
+  text-align: center;
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.4);
+}
+
+.cstat-value {
+  font-size: 20px;
+  font-weight: 900;
+  color: #6a2f00;
+}
+
+.cstat-red {
+  color: #E53935;
+}
+
+.cstat-label {
+  font-size: 11px;
+  color: #8d6a55;
+  margin-top: 4px;
+  font-weight: 600;
+}
+
+.cancer-type {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(223, 193, 172, 0.7);
+  width: 100%;
+}
+
+.type-label {
+  font-size: 11px;
+  color: #8d6a55;
+  font-weight: 600;
+}
+
+.type-value {
+  font-size: 14px;
+  font-weight: 800;
+  color: #5b2a08;
+}
+
+.facts-card {
+  padding: 20px 18px;
+  margin-bottom: 18px;
+}
+
+.facts-intro {
+  text-align: center;
+  font-size: 15px;
+  line-height: 1.6;
+  margin-bottom: 16px;
+  font-style: italic;
+  color: #6a2f00;
+  font-weight: 700;
+}
+
+.facts-list {
+  padding-left: 20px;
+  margin: 0;
+}
+
+.facts-list li {
+  font-size: 14px;
+  line-height: 1.8;
+  color: #6a4a36;
+  margin-bottom: 10px;
+}
+
+.result-btn {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 210px;
+  margin: 12px auto 0;
+  padding: 13px 18px;
+  border-radius: 14px;
+  font-weight: 800;
+  color: #6c3000;
+  background: linear-gradient(135deg, #fff5ef, #ffe3d2);
+  border: 1.5px solid rgba(250, 115, 5, 0.32);
+  box-shadow: 0 6px 14px rgba(250, 115, 5, 0.08);
+  transition:
+    transform 0.25s ease,
+    box-shadow 0.25s ease,
+    background 0.25s ease,
+    border-color 0.25s ease;
+}
+
+.result-btn:hover {
+  transform: scale(1.08);
+  background: linear-gradient(135deg, #fff0e7, #ffd8c1);
+  border-color: #fa7305;
+  box-shadow: 0 14px 26px rgba(250, 115, 5, 0.16);
+}
+
+.result-btn:active {
+  transform: scale(1.03);
+}
+
+@keyframes floatMove {
+  0% {
+    transform: translateY(0) translateX(0);
+  }
+  50% {
+    transform: translateY(-14px) translateX(10px);
+  }
+  100% {
+    transform: translateY(10px) translateX(-8px);
+  }
+}
+
+@keyframes pulseBg {
+  0% {
+    opacity: 0.86;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+
+@media (max-width: 768px) {
+  .page-title {
+    font-size: 1.7rem;
+  }
+
+  .glass-card {
+    border-radius: 18px;
+  }
+
+  .summary-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .cancer-stats-row {
+    flex-direction: column;
+  }
+
+  .result-btn {
+    width: 100%;
+  }
 }
 </style>
