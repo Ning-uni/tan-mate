@@ -224,23 +224,23 @@ body {
 }
 
 .tag-high {
-  background: #1A1A1A;
+  background: #FF8C00;
   color: white;
 }
 
 .tag-moderate {
-  background: #f5c400;
-  color: #572300;
+  background: #FFC200;
+  color: #5a2e00;
 }
 
 .tag-essential {
-  background: #8B2020;
+  background: #E53935;
   color: white;
 }
 
 .tag-low {
-  background: #4CAF50;
-  color: white;
+  background: #FFE500;
+  color: #5a2e00;
 }
 
 /* ---- Loading spinner ---- */

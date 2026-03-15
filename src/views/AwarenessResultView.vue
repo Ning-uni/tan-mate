@@ -43,6 +43,28 @@ onMounted(() => {
   fetchTrendData()
 })
 
+// --- Month range filter ---
+const rangeStart = ref(1)
+const rangeEnd = ref(12)
+
+const filteredTrend = computed(() =>
+  uvTrend.value.filter(d => d.month >= rangeStart.value && d.month <= rangeEnd.value)
+)
+
+const rangeLabel = computed(() =>
+  `${MONTH_NAMES[rangeStart.value - 1]} – ${MONTH_NAMES[rangeEnd.value - 1]}`
+)
+
+function onStartChange(e) {
+  const val = Number(e.target.value)
+  rangeStart.value = Math.min(val, rangeEnd.value)
+}
+
+function onEndChange(e) {
+  const val = Number(e.target.value)
+  rangeEnd.value = Math.max(val, rangeStart.value)
+}
+
 // --- Bar chart ---
 const VB_W = 320
 const VB_H = 160
@@ -50,14 +72,14 @@ const PAD = { left: 32, right: 12, top: 12, bottom: 28 }
 const PLOT_W = VB_W - PAD.left - PAD.right
 const PLOT_H = VB_H - PAD.top - PAD.bottom
 
-const maxUV = computed(() => Math.max(...uvTrend.value.map(d => d.uv), 1))
+const maxUV = computed(() => Math.max(...filteredTrend.value.map(d => d.uv), 1))
 
 const bars = computed(() => {
-  if (!uvTrend.value.length) return []
-  const count = uvTrend.value.length
+  if (!filteredTrend.value.length) return []
+  const count = filteredTrend.value.length
   const barW = PLOT_W / count * 0.7
   const gap = PLOT_W / count
-  return uvTrend.value.map((d, i) => {
+  return filteredTrend.value.map((d, i) => {
     const barH = (d.uv / maxUV.value) * PLOT_H
     return {
       x: PAD.left + i * gap + (gap - barW) / 2,
@@ -80,11 +102,11 @@ const yTicks = computed(() => {
 })
 
 const uvColor = (uv) => {
-  if (uv < 3) return '#4caf50'
-  if (uv < 6) return '#d4e157'
-  if (uv < 8) return '#ff9800'
-  if (uv < 11) return '#f44336'
-  return '#9c27b0'
+  if (uv < 1.0) return '#FFE500'  // Low
+  if (uv < 1.5) return '#FFC200'  // Moderate
+  if (uv < 2.0) return '#FF8C00'  // High
+  if (uv < 2.5) return '#FF4500'  // Very High
+  return '#E53935'                // Extreme
 }
 
 const goToPrevention = () => {
@@ -159,6 +181,25 @@ const goToPrevention = () => {
           {{ bar.label }}
         </text>
       </svg>
+
+      <div class="range-filter">
+        <div class="range-label">{{ rangeLabel }}</div>
+        <div class="dual-slider">
+          <div
+            class="slider-track-fill"
+            :style="{
+              left: ((rangeStart - 1) / 11 * 100) + '%',
+              right: ((12 - rangeEnd) / 11 * 100) + '%'
+            }"
+          />
+          <input type="range" min="1" max="12" :value="rangeStart" @input="onStartChange" class="slider slider-start" />
+          <input type="range" min="1" max="12" :value="rangeEnd" @input="onEndChange" class="slider slider-end" />
+        </div>
+        <div class="range-months">
+          <span>{{ MONTH_NAMES[rangeStart - 1] }}</span>
+          <span>{{ MONTH_NAMES[rangeEnd - 1] }}</span>
+        </div>
+      </div>
     </div>
 
     <div v-if="cancerSummary" class="card">
@@ -285,5 +326,95 @@ const goToPrevention = () => {
   display: block;
   width: 180px;
   margin: 8px auto 0;
+}
+
+.range-filter {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border);
+}
+
+.range-label {
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--color-heading);
+  margin-bottom: 16px;
+}
+
+.dual-slider {
+  position: relative;
+  height: 20px;
+  margin: 0 8px;
+}
+
+.dual-slider::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: var(--color-border);
+  border-radius: 2px;
+  transform: translateY(-50%);
+}
+
+.slider-track-fill {
+  position: absolute;
+  top: 50%;
+  height: 4px;
+  background: var(--color-primary, #fa7305);
+  border-radius: 2px;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.slider {
+  position: absolute;
+  width: 100%;
+  height: 100%;
+  top: 0;
+  left: 0;
+  appearance: none;
+  background: transparent;
+  pointer-events: none;
+  cursor: pointer;
+}
+
+.slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--color-primary, #fa7305);
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+  pointer-events: all;
+  cursor: pointer;
+}
+
+.slider::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--color-primary, #fa7305);
+  border: 2px solid #fff;
+  box-shadow: 0 1px 4px rgba(0,0,0,0.2);
+  pointer-events: all;
+  cursor: pointer;
+}
+
+.slider-end { z-index: 2; }
+.slider-start { z-index: 1; }
+
+.range-months {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text);
+  padding: 0 2px;
 }
 </style>
