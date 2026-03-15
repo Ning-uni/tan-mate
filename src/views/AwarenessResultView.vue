@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import axios from 'axios'
 import { MONTH_NAMES } from '../constants.js'
@@ -10,29 +10,55 @@ const router = useRouter()
 const route = useRoute()
 
 const selectedCity = ref(route.query.city || '')
-const selectedSkinTone = ref(route.query.skinTone || '')
 const selectedYear = ref(route.query.year || '')
 
-const loading = ref(false ) 
+const loading = ref(false)
 const error = ref('')
 const uvTrend = ref([])
 const cancerSummary = ref(null)
 
+// avg / peak toggle
+const uvMode = ref('avg')
+
 async function fetchTrendData() {
-  if (!selectedCity.value || !selectedYear.value) return
+  if (!selectedCity.value || !selectedYear.value) {
+    uvTrend.value = []
+    cancerSummary.value = null
+    return
+  }
+
   loading.value = true
   error.value = ''
+
   try {
     const res = await axios.get(API.TREND_STAT, {
-      params: { city_name: selectedCity.value, year: selectedYear.value }
+      params: {
+        city_name: selectedCity.value,
+        year: selectedYear.value,
+      },
     })
+
     const raw = res.data
-    const body = typeof raw.body === 'string' ? JSON.parse(raw.body) : (raw.body ?? raw)
-    uvTrend.value = body.uv_trend ?? []
-    cancerSummary.value = body.cancer_data_available ? body.cancer_summary : null
+    const body =
+      typeof raw.body === 'string'
+        ? JSON.parse(raw.body)
+        : (raw.body ?? raw)
+
+    uvTrend.value = Array.isArray(body)
+      ? body
+      : (body.uv_trend ?? body.records ?? [])
+
+    cancerSummary.value = body?.cancer_data_available
+      ? body.cancer_summary
+      : null
+
+    console.log('trend body:', body)
+    console.log('uvTrend:', uvTrend.value)
   } catch (err) {
     console.error('trend-stat error:', err)
     error.value = 'Failed to load trend data.'
+    uvTrend.value = []
+    cancerSummary.value = null
   } finally {
     loading.value = false
   }
@@ -42,17 +68,18 @@ onMounted(() => {
   fetchTrendData()
 })
 
+watch(
+  () => [route.query.city, route.query.year],
+  ([city, year]) => {
+    selectedCity.value = city || ''
+    selectedYear.value = year || ''
+    fetchTrendData()
+  }
+)
+
 // --- Month range filter ---
 const rangeStart = ref(1)
 const rangeEnd = ref(12)
-
-const filteredTrend = computed(() =>
-  uvTrend.value.filter(d => d.month >= rangeStart.value && d.month <= rangeEnd.value)
-)
-
-const rangeLabel = computed(() =>
-  `${MONTH_NAMES[rangeStart.value - 1]} – ${MONTH_NAMES[rangeEnd.value - 1]}`
-)
 
 function onStartChange(e) {
   const val = Number(e.target.value)
@@ -64,47 +91,98 @@ function onEndChange(e) {
   rangeEnd.value = Math.max(val, rangeStart.value)
 }
 
-// --- Bar chart ---
+const rangeLabel = computed(() =>
+  `${MONTH_NAMES[rangeStart.value - 1]} – ${MONTH_NAMES[rangeEnd.value - 1]}`
+)
+
+// --- Normalize trend data ---
+const normalizedTrend = computed(() =>
+  (uvTrend.value || [])
+    .map((item, index) => {
+      const month = Number(item.month)
+
+      const avgUV = Number(item.avg_uv ?? item.uv ?? item.uv_index ?? 0)
+      const peakUV = Number(item.peak_uv ?? item.peak ?? 0)
+
+      const value = uvMode.value === 'avg' ? avgUV : peakUV
+
+      return {
+        id: `bar-${month || 'x'}-${index}`,
+        month,
+        avgUV,
+        peakUV,
+        value,
+      }
+    })
+    .filter(item =>
+      Number.isFinite(item.month) &&
+      item.month >= 1 &&
+      item.month <= 12 &&
+      Number.isFinite(item.value)
+    )
+)
+
+const filteredTrend = computed(() =>
+  normalizedTrend.value.filter(
+    d => d.month >= rangeStart.value && d.month <= rangeEnd.value
+  )
+)
+
+// --- Chart layout ---
 const VB_W = 320
 const VB_H = 160
 const PAD = { left: 32, right: 12, top: 12, bottom: 28 }
 const PLOT_W = VB_W - PAD.left - PAD.right
 const PLOT_H = VB_H - PAD.top - PAD.bottom
 
-const maxUV = computed(() => Math.max(...filteredTrend.value.map(d => d.uv), 1))
+const maxUV = computed(() => {
+  const values = filteredTrend.value
+    .map(d => d.value)
+    .filter(v => Number.isFinite(v))
+
+  return values.length ? Math.max(...values, 1) : 1
+})
 
 const bars = computed(() => {
   if (!filteredTrend.value.length) return []
+
   const count = filteredTrend.value.length
-  const barW = PLOT_W / count * 0.7
+  const barW = (PLOT_W / count) * 0.7
   const gap = PLOT_W / count
+
   return filteredTrend.value.map((d, i) => {
-    const barH = (d.uv / maxUV.value) * PLOT_H
+    const safeValue = Number.isFinite(d.value) ? d.value : 0
+    const safeMonth = Number.isFinite(d.month) ? d.month : 1
+    const barH = (safeValue / maxUV.value) * PLOT_H
+
     return {
+      id: d.id,
       x: PAD.left + i * gap + (gap - barW) / 2,
       y: PAD.top + PLOT_H - barH,
       w: barW,
       h: barH,
-      uv: d.uv,
-      label: MONTH_NAMES[d.month - 1],
+      value: safeValue,
+      label: MONTH_NAMES[safeMonth - 1] ?? `M${safeMonth}`,
       labelX: PAD.left + i * gap + gap / 2,
     }
   })
 })
 
 const yTicks = computed(() => {
-  const max = maxUV.value
-  return [0, Math.round(max / 2 * 10) / 10, Math.round(max * 10) / 10].map(v => ({
+  const max = Number.isFinite(maxUV.value) && maxUV.value > 0 ? maxUV.value : 1
+
+  return [0, Math.round((max / 2) * 10) / 10, Math.round(max * 10) / 10].map((v, i) => ({
+    id: `tick-${i}`,
     label: v,
     y: PAD.top + PLOT_H - (v / max) * PLOT_H,
   }))
 })
 
 const uvColor = (uv) => {
-  if (uv < 1.0) return '#FFE500'
-  if (uv < 1.5) return '#FFC200'
-  if (uv < 2.0) return '#FF8C00'
-  if (uv < 2.5) return '#FF4500'
+  if (uv < 3) return '#FFE500'
+  if (uv < 6) return '#FFC200'
+  if (uv < 8) return '#FF8C00'
+  if (uv < 11) return '#FF4500'
   return '#E53935'
 }
 
@@ -118,8 +196,22 @@ const donutCircumference = 2 * Math.PI * DONUT_R
 
 const deathsArc = computed(() => {
   if (!cancerSummary.value) return 0
-  const ratio = parseInt(cancerSummary.value.total_deaths) / parseInt(cancerSummary.value.total_incidents)
+
+  const deaths = parseInt(cancerSummary.value.total_deaths || 0)
+  const incidents = parseInt(cancerSummary.value.total_incidents || 0)
+
+  if (!incidents || !Number.isFinite(deaths) || !Number.isFinite(incidents)) return 0
+
+  const ratio = deaths / incidents
   return ratio * donutCircumference
+})
+
+const displayCity = computed(() => {
+  if (!selectedCity.value) return ''
+  return selectedCity.value
+    .split('-')
+    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+    .join(' ')
 })
 </script>
 
@@ -129,18 +221,19 @@ const deathsArc = computed(() => {
     <div class="floating floating-1"></div>
     <div class="floating floating-2"></div>
 
-    <Breadcrumb :crumbs="[{ label: 'Awareness', path: '/skin-chart' }, { label: 'Result', current: true }]" />
+    <Breadcrumb
+      :crumbs="[
+        { label: 'Awareness', path: '/skin-chart' },
+        { label: 'Result', current: true }
+      ]"
+    />
 
     <h1 class="page-title">UV Trend Result</h1>
 
     <div class="card summary-card glass-card">
       <div class="summary-row">
-        <span class="summary-label">Skin Tone:</span>
-        <span class="summary-value">{{ selectedSkinTone }}</span>
-      </div>
-      <div class="summary-row">
         <span class="summary-label">City:</span>
-        <span class="summary-value">{{ selectedCity }}</span>
+        <span class="summary-value">{{ displayCity }}</span>
       </div>
       <div class="summary-row">
         <span class="summary-label">Year:</span>
@@ -151,30 +244,62 @@ const deathsArc = computed(() => {
     <div class="card glass-card">
       <div class="card-title">Monthly UV Index</div>
 
+      <div class="toggle-wrap">
+        <button
+          class="toggle-btn"
+          :class="{ active: uvMode === 'avg' }"
+          @click="uvMode = 'avg'"
+        >
+          Average UV
+        </button>
+        <button
+          class="toggle-btn"
+          :class="{ active: uvMode === 'peak' }"
+          @click="uvMode = 'peak'"
+        >
+          Peak UV
+        </button>
+      </div>
+
       <div v-if="loading" class="chart-state">Loading data…</div>
       <div v-else-if="error" class="chart-state error">{{ error }}</div>
-      <div v-else-if="!uvTrend.length" class="chart-state">No data available</div>
+      <div v-else-if="!filteredTrend.length" class="chart-state">No data available</div>
 
       <svg v-else :viewBox="`0 0 ${VB_W} ${VB_H}`" class="trend-svg">
-        <g v-for="tick in yTicks" :key="tick.label">
-          <line :x1="PAD.left" :y1="tick.y" :x2="PAD.left + PLOT_W" :y2="tick.y"
-            stroke="var(--color-border)" stroke-width="0.5" stroke-dasharray="3,2" />
-          <text :x="PAD.left - 4" :y="tick.y + 3" class="tick-label" text-anchor="end">
+        <g v-for="tick in yTicks" :key="tick.id">
+          <line
+            :x1="PAD.left"
+            :y1="tick.y"
+            :x2="PAD.left + PLOT_W"
+            :y2="tick.y"
+            stroke="var(--color-border)"
+            stroke-width="0.5"
+            stroke-dasharray="3,2"
+          />
+          <text
+            :x="PAD.left - 4"
+            :y="tick.y + 3"
+            class="tick-label"
+            text-anchor="end"
+          >
             {{ tick.label }}
           </text>
         </g>
 
         <rect
           v-for="bar in bars"
-          :key="bar.label"
-          :x="bar.x" :y="bar.y" :width="bar.w" :height="bar.h"
-          :fill="uvColor(bar.uv)"
+          :key="bar.id"
+          :x="bar.x"
+          :y="bar.y"
+          :width="bar.w"
+          :height="bar.h"
+          :fill="uvColor(bar.value)"
           rx="4"
         />
 
         <text
           v-for="bar in bars"
-          :key="'lbl-' + bar.label"
+          :key="'lbl-' + bar.id"
           :x="bar.labelX"
           :y="PAD.top + PLOT_H + 16"
           class="tick-label"
@@ -186,6 +311,7 @@ const deathsArc = computed(() => {
 
       <div class="range-filter">
         <div class="range-label">{{ rangeLabel }}</div>
+
         <div class="dual-slider">
           <div
             class="slider-track-fill"
@@ -194,9 +320,24 @@ const deathsArc = computed(() => {
               right: ((12 - rangeEnd) / 11 * 100) + '%'
             }"
           />
-          <input type="range" min="1" max="12" :value="rangeStart" @input="onStartChange" class="slider slider-start" />
-          <input type="range" min="1" max="12" :value="rangeEnd" @input="onEndChange" class="slider slider-end" />
+          <input
+            type="range"
+            min="1"
+            max="12"
+            :value="rangeStart"
+            @input="onStartChange"
+            class="slider slider-start"
+          />
+          <input
+            type="range"
+            min="1"
+            max="12"
+            :value="rangeEnd"
+            @input="onEndChange"
+            class="slider slider-end"
+          />
         </div>
+
         <div class="range-months">
           <span>{{ MONTH_NAMES[rangeStart - 1] }}</span>
           <span>{{ MONTH_NAMES[rangeEnd - 1] }}</span>
@@ -206,20 +347,37 @@ const deathsArc = computed(() => {
 
     <div class="card glass-card">
       <div class="card-title">Cancer Statistics</div>
+
       <div v-if="!cancerSummary" class="chart-state">
-        No cancer data available for this city / year.
+        Cancer data is not available for this city and year yet.
       </div>
+
       <div v-else class="cancer-combo">
         <svg viewBox="0 0 140 140" class="donut-svg">
-          <circle cx="70" cy="70" r="50" fill="none" stroke="#FFE5CC" stroke-width="18" />
           <circle
-            cx="70" cy="70" r="50" fill="none"
-            stroke="#E53935" stroke-width="18"
+            cx="70"
+            cy="70"
+            r="50"
+            fill="none"
+            stroke="#FFE5CC"
+            stroke-width="18"
+          />
+          <circle
+            cx="70"
+            cy="70"
+            r="50"
+            fill="none"
+            stroke="#E53935"
+            stroke-width="18"
             :stroke-dasharray="`${deathsArc} ${donutCircumference}`"
             transform="rotate(-90 70 70)"
           />
-          <text x="70" y="64" text-anchor="middle" class="donut-rate">{{ cancerSummary.mortality_rate }}%</text>
-          <text x="70" y="78" text-anchor="middle" class="donut-sub">Mortality Rate</text>
+          <text x="70" y="64" text-anchor="middle" class="donut-rate">
+            {{ cancerSummary.mortality_rate }}%
+          </text>
+          <text x="70" y="78" text-anchor="middle" class="donut-sub">
+            Mortality Rate
+          </text>
         </svg>
 
         <div class="donut-legend">
@@ -235,11 +393,16 @@ const deathsArc = computed(() => {
 
         <div class="cancer-stats-row">
           <div class="cancer-stat">
-            <div class="cstat-value">{{ parseInt(cancerSummary.total_incidents).toLocaleString() }}</div>
+            <div class="cstat-value">
+              {{ parseInt(cancerSummary.total_incidents || 0).toLocaleString() }}
+            </div>
             <div class="cstat-label">Total Incidents</div>
           </div>
+
           <div class="cancer-stat">
-            <div class="cstat-value cstat-red">{{ parseInt(cancerSummary.total_deaths).toLocaleString() }}</div>
+            <div class="cstat-value cstat-red">
+              {{ parseInt(cancerSummary.total_deaths || 0).toLocaleString() }}
+            </div>
             <div class="cstat-label">Total Deaths</div>
           </div>
         </div>
@@ -338,18 +501,6 @@ const deathsArc = computed(() => {
   box-shadow:
     0 10px 30px rgba(124, 77, 36, 0.1),
     0 4px 14px rgba(250, 115, 5, 0.08);
-  transition:
-    transform 0.3s ease,
-    box-shadow 0.3s ease,
-    border-color 0.3s ease;
-}
-
-.glass-card:hover {
-  transform: translateY(-4px);
-  box-shadow:
-    0 16px 36px rgba(124, 77, 36, 0.14),
-    0 6px 18px rgba(250, 115, 5, 0.12);
-  border-color: rgba(250, 115, 5, 0.35);
 }
 
 .card-title {
@@ -385,8 +536,29 @@ const deathsArc = computed(() => {
 
 .summary-value {
   color: #5b2a08;
-  text-transform: capitalize;
   font-weight: 700;
+}
+
+.toggle-wrap {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.toggle-btn {
+  border: 1px solid rgba(250, 115, 5, 0.35);
+  background: #fff7f1;
+  color: #8b4f28;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.toggle-btn.active {
+  background: #fa7305;
+  color: white;
 }
 
 .chart-state {
@@ -453,7 +625,6 @@ const deathsArc = computed(() => {
   border-radius: 999px;
   transform: translateY(-50%);
   pointer-events: none;
-  box-shadow: 0 2px 8px rgba(250, 115, 5, 0.18);
 }
 
 .slider {
@@ -465,7 +636,6 @@ const deathsArc = computed(() => {
   appearance: none;
   background: transparent;
   pointer-events: none;
-  cursor: pointer;
 }
 
 .slider::-webkit-slider-thumb {
@@ -475,14 +645,9 @@ const deathsArc = computed(() => {
   border-radius: 50%;
   background: #fa7305;
   border: 2px solid #fff;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
   pointer-events: all;
   cursor: pointer;
-  transition: transform 0.2s ease;
-}
-
-.slider::-webkit-slider-thumb:hover {
-  transform: scale(1.12);
 }
 
 .slider::-moz-range-thumb {
@@ -491,18 +656,13 @@ const deathsArc = computed(() => {
   border-radius: 50%;
   background: #fa7305;
   border: 2px solid #fff;
-  box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
   pointer-events: all;
   cursor: pointer;
 }
 
-.slider-end {
-  z-index: 2;
-}
-
-.slider-start {
-  z-index: 1;
-}
+.slider-end { z-index: 2; }
+.slider-start { z-index: 1; }
 
 .range-months {
   display: flex;
@@ -525,7 +685,6 @@ const deathsArc = computed(() => {
 .donut-svg {
   width: 170px;
   height: 170px;
-  filter: drop-shadow(0 8px 16px rgba(229, 57, 53, 0.08));
 }
 
 .donut-rate {
@@ -559,7 +718,6 @@ const deathsArc = computed(() => {
   width: 12px;
   height: 12px;
   border-radius: 50%;
-  border: 1px solid rgba(196, 149, 117, 0.4);
 }
 
 .cancer-stats-row {
@@ -575,7 +733,6 @@ const deathsArc = computed(() => {
   border-radius: 16px;
   padding: 14px 12px;
   text-align: center;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.4);
 }
 
 .cstat-value {
@@ -652,69 +809,29 @@ const deathsArc = computed(() => {
   padding: 13px 18px;
   border-radius: 14px;
   font-weight: 800;
-  color: #6c3000;
-  background: linear-gradient(135deg, #fff5ef, #ffe3d2);
-  border: 1.5px solid rgba(250, 115, 5, 0.32);
-  box-shadow: 0 6px 14px rgba(250, 115, 5, 0.08);
-  transition:
-    transform 0.25s ease,
-    box-shadow 0.25s ease,
-    background 0.25s ease,
-    border-color 0.25s ease;
-}
-
-.result-btn:hover {
-  transform: scale(1.08);
-  background: linear-gradient(135deg, #fff0e7, #ffd8c1);
-  border-color: #fa7305;
-  box-shadow: 0 14px 26px rgba(250, 115, 5, 0.16);
-}
-
-.result-btn:active {
-  transform: scale(1.03);
 }
 
 @keyframes floatMove {
-  0% {
-    transform: translateY(0) translateX(0);
-  }
-  50% {
-    transform: translateY(-14px) translateX(10px);
-  }
-  100% {
-    transform: translateY(10px) translateX(-8px);
-  }
+  0% { transform: translateY(0) translateX(0); }
+  50% { transform: translateY(-14px) translateX(10px); }
+  100% { transform: translateY(10px) translateX(-8px); }
 }
 
 @keyframes pulseBg {
-  0% {
-    opacity: 0.86;
-    transform: scale(1);
-  }
-  100% {
-    opacity: 1;
-    transform: scale(1.03);
-  }
+  0% { opacity: 0.86; transform: scale(1); }
+  100% { opacity: 1; transform: scale(1.03); }
 }
 
 @media (max-width: 768px) {
-  .page-title {
-    font-size: 1.7rem;
-  }
-
-  .glass-card {
-    border-radius: 18px;
-  }
-
+  .page-title { font-size: 1.7rem; }
+  .glass-card { border-radius: 18px; }
   .summary-row {
     flex-direction: column;
     align-items: flex-start;
   }
-
   .cancer-stats-row {
     flex-direction: column;
   }
-
   .result-btn {
     width: 100%;
   }

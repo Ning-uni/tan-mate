@@ -7,12 +7,10 @@ import Breadcrumb from '../components/Breadcrumb.vue'
 
 const router = useRouter()
 
-const selectedSkinTone = ref('')
 const selectedCity = ref('')
 const selectedYear = ref('')
 const dropdownLoading = ref(false)
 
-const skinTones = ['Light', 'Fair', 'Medium', 'Olive', 'Dark', 'Very Dark']
 const cities = ref([])
 const years = ref([])
 
@@ -40,7 +38,6 @@ const showResult = () => {
   router.push({
     path: '/awareness-result',
     query: {
-      skinTone: selectedSkinTone.value,
       city: selectedCity.value,
       year: selectedYear.value,
     },
@@ -95,27 +92,7 @@ const showResult = () => {
     <h2 class="section-title">How UV Affects Your Skin?</h2>
 
     <div class="card step-card">
-      <p class="step-title">Step 1: Select your skin tone</p>
-      <div class="skin-grid">
-        <label
-          v-for="tone in skinTones"
-          :key="tone"
-          class="skin-option"
-          :class="{ active: selectedSkinTone === tone }"
-        >
-          <input
-            v-model="selectedSkinTone"
-            type="radio"
-            name="skinTone"
-            :value="tone"
-          />
-          <span>{{ tone }}</span>
-        </label>
-      </div>
-    </div>
-
-    <div class="card step-card">
-      <p class="step-title">Step 2: Select your city</p>
+      <p class="step-title">Step 1: Select your city</p>
       <select v-model="selectedCity" class="form-select" :disabled="dropdownLoading">
         <option disabled value="">{{ dropdownLoading ? 'Loading…' : 'Select your city' }}</option>
         <option
@@ -129,7 +106,7 @@ const showResult = () => {
     </div>
 
     <div class="card step-card">
-      <p class="step-title">Step 3: Select a year</p>
+      <p class="step-title">Step 2: Select a year</p>
       <select v-model="selectedYear" class="form-select">
         <option disabled value="">Select a year</option>
         <option
@@ -144,7 +121,7 @@ const showResult = () => {
 
     <button
       class="btn btn-outline result-btn"
-      :disabled="!selectedSkinTone || !selectedCity || !selectedYear"
+      :disabled="!selectedCity || !selectedYear"
       @click="showResult"
     >
       Show Result
@@ -342,50 +319,6 @@ const showResult = () => {
   margin-bottom: 18px;
 }
 
-.skin-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 14px 18px;
-  max-width: 360px;
-  margin: 0 auto;
-}
-
-.skin-option {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  font-size: 14px;
-  color: #8b4f28;
-  padding: 10px 12px;
-  border-radius: 14px;
-  background: rgba(255, 250, 247, 0.75);
-  border: 1px solid rgba(232, 161, 116, 0.22);
-  transition:
-    transform 0.2s ease,
-    background 0.2s ease,
-    border-color 0.2s ease,
-    box-shadow 0.2s ease;
-  cursor: pointer;
-}
-
-.skin-option:hover {
-  transform: translateY(-2px) scale(1.02);
-  background: rgba(255, 243, 236, 0.95);
-  border-color: rgba(250, 115, 5, 0.35);
-  box-shadow: 0 8px 18px rgba(250, 115, 5, 0.08);
-}
-
-.skin-option.active {
-  background: linear-gradient(135deg, #fff0e6, #ffe2cf);
-  border-color: #fa7305;
-  box-shadow: 0 8px 18px rgba(250, 115, 5, 0.12);
-}
-
-.skin-option input[type='radio'] {
-  accent-color: #fa7305;
-  transform: scale(1.08);
-}
-
 .form-select {
   width: 100%;
   padding: 14px 16px;
@@ -488,11 +421,6 @@ const showResult = () => {
   .chart-cell {
     font-size: 11px;
     padding: 10px 8px;
-  }
-
-  .skin-grid {
-    grid-template-columns: 1fr;
-    max-width: 100%;
   }
 
   .result-btn {
