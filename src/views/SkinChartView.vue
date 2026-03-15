@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
 import { API } from '../config/api.js'
+import Breadcrumb from '../components/Breadcrumb.vue'
 
 const router = useRouter()
 
@@ -50,11 +51,7 @@ const showResult = () => {
 
 <template>
   <div class="page awareness-page">
-    <div class="breadcrumb">
-      <span class="breadcrumb-home" @click="router.push('/')">⌂</span>
-      <span class="breadcrumb-sep">›</span>
-      <span class="breadcrumb-current">Awareness</span>
-    </div>
+    <Breadcrumb :crumbs="[{ label: 'Awareness', current: true }]" />
 
     <h1 class="page-title">Skin Chart</h1>
 
@@ -154,25 +151,6 @@ const showResult = () => {
 <style scoped>
 .awareness-page {
   padding-bottom: 28px;
-}
-
-.breadcrumb {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 14px;
-  font-size: 12px;
-  color: #7a4a2a;
-}
-
-.breadcrumb-home {
-  font-size: 14px;
-  cursor: pointer;
-}
-
-.breadcrumb-current {
-  font-weight: 600;
-  text-decoration: underline;
 }
 
 .chart-card {
