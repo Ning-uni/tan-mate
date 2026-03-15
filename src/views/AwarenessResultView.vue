@@ -191,9 +191,12 @@ const goToPrevention = () => {
       </div>
     </div>
 
-    <div v-if="cancerSummary" class="card">
+    <div class="card">
       <div class="card-title">Cancer Statistics</div>
-      <div class="stat-grid">
+      <div v-if="!cancerSummary" class="chart-state">
+        No cancer data available for this city / year.
+      </div>
+      <div v-else class="stat-grid">
         <div class="stat-item">
           <div class="stat-value">{{ parseInt(cancerSummary.total_incidents).toLocaleString() }}</div>
           <div class="stat-label">Total Incidents</div>
