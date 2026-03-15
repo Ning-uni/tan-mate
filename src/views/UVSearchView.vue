@@ -362,9 +362,6 @@ onMounted(() => {
       <button class="btn btn-outline" @click="router.push('/prevention')">
         See Prevention Plan
       </button>
-      <button class="btn btn-primary" @click="router.push('/personalised-uv')">
-          View Personalised UV
-      </button>
 
     </div>
   </div>

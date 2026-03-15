@@ -10,11 +10,6 @@ const router = createRouter({
       name: 'prevention',
       component: () => import('../views/PreventionPlanView.vue'),
     },
-    {
-  path: '/personalised-uv',
-  name: 'personalised-uv',
-  component: () => import('../views/PersonalisedUVView.vue'),
-  },
  {
   path: '/awareness-result',
   name: 'awareness-result',
