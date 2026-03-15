@@ -2,6 +2,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import axios from 'axios'
+import { MONTH_NAMES } from '../constants.js'
 
 const router = useRouter()
 const route = useRoute()
@@ -17,7 +18,6 @@ const error = ref('')
 const uvTrend = ref([])
 const cancerSummary = ref(null)
 
-const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
 async function fetchTrendData() {
   if (!selectedCity.value || !selectedYear.value) return

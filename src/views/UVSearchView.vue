@@ -3,6 +3,7 @@ import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { store } from '../store.js'
 import { getWeatherDesc, getUVInfo } from '../composables/uvHelpers.js'
+import { MONTH_NAMES } from '../constants.js'
 
 const router = useRouter()
 const status = ref('requesting') // requesting | loading | ready | error
@@ -25,7 +26,6 @@ const filterMonth = ref(12)
 const filterDay = ref(18)
 const filterHour = ref(10)
 
-const MONTH_NAMES = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec']
 
 const daysInMonth = computed(() => {
   const days = new Date(2024, filterMonth.value, 0).getDate()
