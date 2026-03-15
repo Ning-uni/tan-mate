@@ -1,25 +1,55 @@
 <script setup>
 import { ref, computed, onMounted, watch } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
+import { useRouter } from 'vue-router'
 import axios from 'axios'
 import { MONTH_NAMES } from '../constants.js'
 import { API } from '../config/api.js'
 import Breadcrumb from '../components/Breadcrumb.vue'
 
 const router = useRouter()
-const route = useRoute()
-
-const selectedCity = ref(route.query.city || '')
-const selectedYear = ref(route.query.year || '')
 
 const loading = ref(false)
+const dropdownLoading = ref(false)
 const error = ref('')
+
+const cities = ref([])
+const years = ref([])
+
+const selectedCity = ref('')
+const selectedYear = ref('')
+
 const uvTrend = ref([])
 const cancerSummary = ref(null)
 
 // avg / peak toggle
 const uvMode = ref('avg')
 
+// --- Load city/year dropdowns ---
+async function initDropdowns() {
+  dropdownLoading.value = true
+
+  try {
+    const response = await axios.get(API.CITY_YEAR_DROPDOWNS)
+    const data = response.data.city_year_dropdowns
+
+    cities.value = data?.cities ?? []
+    years.value = data?.years ?? []
+
+    if (!selectedCity.value && cities.value.length > 0) {
+      selectedCity.value = cities.value[0].value
+    }
+    if (!selectedYear.value && years.value.length > 0) {
+      selectedYear.value = years.value[0]
+    }
+  } catch (err) {
+    console.error('Failed to load dropdowns:', err)
+    error.value = 'Failed to load city and year options.'
+  } finally {
+    dropdownLoading.value = false
+  }
+}
+
+// --- Fetch trend data ---
 async function fetchTrendData() {
   if (!selectedCity.value || !selectedYear.value) {
     uvTrend.value = []
@@ -64,18 +94,17 @@ async function fetchTrendData() {
   }
 }
 
-onMounted(() => {
-  fetchTrendData()
+onMounted(async () => {
+  await initDropdowns()
+  await fetchTrendData()
 })
 
-watch(
-  () => [route.query.city, route.query.year],
-  ([city, year]) => {
-    selectedCity.value = city || ''
-    selectedYear.value = year || ''
-    fetchTrendData()
-  }
-)
+// auto refresh when city/year changes
+watch([selectedCity, selectedYear], async ([city, year], [oldCity, oldYear]) => {
+  if (!city || !year) return
+  if (city === oldCity && year === oldYear) return
+  await fetchTrendData()
+})
 
 // --- Month range filter ---
 const rangeStart = ref(1)
@@ -100,10 +129,8 @@ const normalizedTrend = computed(() =>
   (uvTrend.value || [])
     .map((item, index) => {
       const month = Number(item.month)
-
       const avgUV = Number(item.avg_uv ?? item.uv ?? item.uv_index ?? 0)
       const peakUV = Number(item.peak_uv ?? item.peak ?? 0)
-
       const value = uvMode.value === 'avg' ? avgUV : peakUV
 
       return {
@@ -206,12 +233,9 @@ const deathsArc = computed(() => {
   return ratio * donutCircumference
 })
 
-const displayCity = computed(() => {
-  if (!selectedCity.value) return ''
-  return selectedCity.value
-    .split('-')
-    .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(' ')
+const selectedCityLabel = computed(() => {
+  const match = cities.value.find(c => c.value === selectedCity.value)
+  return match?.label ?? selectedCity.value
 })
 </script>
 
@@ -231,13 +255,46 @@ const displayCity = computed(() => {
     <h1 class="page-title">UV Trend Result</h1>
 
     <div class="card summary-card glass-card">
-      <div class="summary-row">
-        <span class="summary-label">City:</span>
-        <span class="summary-value">{{ displayCity }}</span>
+      <div class="summary-row summary-row-select">
+        <label class="summary-label" for="city-select">City:</label>
+        <select
+          id="city-select"
+          v-model="selectedCity"
+          class="summary-select"
+          :disabled="dropdownLoading || loading"
+        >
+          <option disabled value="">
+            {{ dropdownLoading ? 'Loading cities...' : 'Select city' }}
+          </option>
+          <option
+            v-for="city in cities"
+            :key="city.value"
+            :value="city.value"
+          >
+            {{ city.label }}
+          </option>
+        </select>
       </div>
-      <div class="summary-row">
-        <span class="summary-label">Year:</span>
-        <span class="summary-value">{{ selectedYear }}</span>
+
+      <div class="summary-row summary-row-select">
+        <label class="summary-label" for="year-select">Year:</label>
+        <select
+          id="year-select"
+          v-model="selectedYear"
+          class="summary-select"
+          :disabled="dropdownLoading || loading"
+        >
+          <option disabled value="">
+            {{ dropdownLoading ? 'Loading years...' : 'Select year' }}
+          </option>
+          <option
+            v-for="year in years"
+            :key="year"
+            :value="year"
+          >
+            {{ year }}
+          </option>
+        </select>
       </div>
     </div>
 
@@ -249,6 +306,7 @@ const displayCity = computed(() => {
           class="toggle-btn"
           :class="{ active: uvMode === 'avg' }"
           @click="uvMode = 'avg'"
+          type="button"
         >
           Average UV
         </button>
@@ -256,6 +314,7 @@ const displayCity = computed(() => {
           class="toggle-btn"
           :class="{ active: uvMode === 'peak' }"
           @click="uvMode = 'peak'"
+          type="button"
         >
           Peak UV
         </button>
@@ -348,8 +407,10 @@ const displayCity = computed(() => {
     <div class="card glass-card">
       <div class="card-title">Cancer Statistics</div>
 
-      <div v-if="!cancerSummary" class="chart-state">
-        Cancer data is not available for this city and year yet.
+      <div v-if="loading" class="chart-state">Loading cancer data…</div>
+
+      <div v-else-if="!cancerSummary" class="chart-state">
+        Cancer data is not available for {{ selectedCityLabel }} in {{ selectedYear }} yet.
       </div>
 
       <div v-else class="cancer-combo">
@@ -520,7 +581,7 @@ const displayCity = computed(() => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 12px;
   margin-bottom: 12px;
   padding: 10px 12px;
   background: rgba(255, 248, 243, 0.78);
@@ -529,14 +590,38 @@ const displayCity = computed(() => {
   font-size: 15px;
 }
 
+.summary-row-select {
+  align-items: center;
+}
+
 .summary-label {
   font-weight: 800;
   color: #8b4f28;
+  min-width: 56px;
 }
 
-.summary-value {
+.summary-select {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(232, 161, 116, 0.45);
+  background: rgba(255, 255, 255, 0.95);
   color: #5b2a08;
+  font-size: 14px;
   font-weight: 700;
+  outline: none;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.summary-select:focus {
+  border-color: #fa7305;
+  box-shadow: 0 0 0 3px rgba(250, 115, 5, 0.12);
+}
+
+.summary-select:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
 }
 
 .toggle-wrap {
@@ -828,6 +913,9 @@ const displayCity = computed(() => {
   .summary-row {
     flex-direction: column;
     align-items: flex-start;
+  }
+  .summary-select {
+    width: 100%;
   }
   .cancer-stats-row {
     flex-direction: column;
