@@ -1,242 +1,94 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import axios from 'axios'
 
 const router = useRouter()
 const route = useRoute()
 
-const HEAT_TREND_API = 'https://1dmsdrfft0.execute-api.ap-southeast-2.amazonaws.com/dev/heat-trend'
+const TREND_STAT_API = 'https://1dmsdrfft0.execute-api.ap-southeast-2.amazonaws.com/dev/trend-stat'
 
-const cityOptions = ['Melbourne', 'Sydney', 'Brisbane', 'Perth', 'Adelaide', 'Hobart']
+const selectedCity = ref(route.query.city || '')
+const selectedSkinTone = ref(route.query.skinTone || '')
+const selectedYear = ref(route.query.year || '')
 
-const routeSkinToneMap = {
-  Light: 'Light',
-  Fair: 'Fair',
-  Medium: 'Medium',
-  Olive: 'Olive',
-  Dark: 'Dark',
-  'Very Dark': 'Very Dark',
-}
-
-const selectedCity = ref('Melbourne')
-const selectedSkinTone = ref('Medium')
-const filterMonth = ref(12)
-const filterDay = ref(18)
-const filterHour = ref(10)
-
-const trendLoading = ref(false)
-const trendError = ref('')
-const trendRecords = ref([])
+const loading = ref(false)
+const error = ref('')
+const uvTrend = ref([])
+const cancerSummary = ref(null)
 
 const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
-const pad = (n) => String(n).padStart(2, '0')
-
-const skinRiskModifier = {
-  Light: 2,
-  Fair: 1,
-  Medium: 0,
-  Olive: -1,
-  Dark: -2,
-  'Very Dark': -3,
-}
-
-function hydrateFromRoute() {
-  const routeSkinTone = route.query.skinTone
-  const routeCity = route.query.city
-  const routeYear = route.query.year
-
-  if (routeSkinTone && routeSkinToneMap[routeSkinTone]) {
-    selectedSkinTone.value = routeSkinToneMap[routeSkinTone]
-  }
-
-  if (routeCity && cityOptions.includes(routeCity)) {
-    selectedCity.value = routeCity
-  }
-
-  if (routeYear) {
-    const yearNum = Number(routeYear)
-    if (!Number.isNaN(yearNum)) {
-      filterMonth.value = 12
-      filterDay.value = 18
-      filterHour.value = 10
-    }
-  }
-}
-
-async function fetchHeatTrend() {
-  trendLoading.value = true
-  trendError.value = ''
-  trendRecords.value = []
-
+async function fetchTrendData() {
+  if (!selectedCity.value || !selectedYear.value) return
+  loading.value = true
+  error.value = ''
   try {
-    const m = pad(filterMonth.value)
-    const d = pad(filterDay.value)
-    const h = pad(filterHour.value)
-
-    const startDate = `2024-${m}-${d} ${h}:00:00`
-    const endDate = `2024-${m}-${d} ${h}:30:00`
-
-    const response = await fetch(HEAT_TREND_API, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        startDate,
-        endDate,
-      }),
+    const res = await axios.get(TREND_STAT_API, {
+      params: { city_name: selectedCity.value, year: selectedYear.value }
     })
-
-    if (!response.ok) {
-      const errorDetails = await response.text()
-      throw new Error(`Server said: ${response.status} - ${errorDetails}`)
-    }
-
-    const raw = await response.json()
-    console.log('RAW API RESPONSE:', raw)
-
-    let parsed = raw
-
-    if (raw && typeof raw.body === 'string') {
-      parsed = JSON.parse(raw.body)
-    } else if (raw && typeof raw.body === 'object' && raw.body !== null) {
-      parsed = raw.body
-    }
-
-    console.log('PARSED DATA:', parsed)
-
-    trendRecords.value = Array.isArray(parsed.records) ? parsed.records : []
-
-    if (!trendRecords.value.length) {
-      trendError.value = 'No records returned from API.'
-    }
-  } catch (error) {
-    console.error('fetchHeatTrend error:', error)
-    trendError.value = error.message || 'Failed to load UV trend data.'
+    const raw = res.data
+    const body = typeof raw.body === 'string' ? JSON.parse(raw.body) : (raw.body ?? raw)
+    uvTrend.value = body.uv_trend ?? []
+    cancerSummary.value = body.cancer_data_available ? body.cancer_summary : null
+  } catch (err) {
+    console.error('trend-stat error:', err)
+    error.value = 'Failed to load trend data.'
   } finally {
-    trendLoading.value = false
+    loading.value = false
   }
 }
 
-onMounted(async () => {
-  hydrateFromRoute()
-  await fetchHeatTrend()
+onMounted(() => {
+  fetchTrendData()
 })
 
-const uvValues = computed(() => trendRecords.value.map((r) => Number(r.uv_index) || 0))
-
-const avgUV = computed(() => {
-  if (!uvValues.value.length) return 0
-  const sum = uvValues.value.reduce((acc, value) => acc + value, 0)
-  return sum / uvValues.value.length
-})
-
-const effectiveUV = computed(() => {
-  const modifier = skinRiskModifier[selectedSkinTone.value] ?? 0
-  return avgUV.value + modifier
-})
-
-const personalisedAdvice = computed(() => {
-  const uv = effectiveUV.value
-
-  if (uv < 3) {
-    return {
-      risk: 'Low UV exposure risk',
-      advice: 'Minimal protection is needed, but sunglasses are still recommended outdoors.',
-      color: '#4caf50',
-    }
-  }
-
-  if (uv < 6) {
-    return {
-      risk: 'Moderate UV exposure risk',
-      advice: 'Use sunscreen, sunglasses, and basic sun protection when outside.',
-      color: '#ff9800',
-    }
-  }
-
-  if (uv < 8) {
-    return {
-      risk: 'High UV exposure risk',
-      advice: 'Apply SPF 50+ sunscreen, wear a hat, and seek shade during outdoor activities.',
-      color: '#f57c00',
-    }
-  }
-
-  if (uv < 11) {
-    return {
-      risk: 'Very high UV exposure risk',
-      advice: 'Use full sun protection and avoid staying outside too long during peak UV time.',
-      color: '#f44336',
-    }
-  }
-
-  return {
-    risk: 'Extreme UV exposure risk',
-    advice: 'Avoid direct sun exposure during peak hours and use maximum sun protection.',
-    color: '#9c27b0',
-  }
-})
-
+// --- Bar chart ---
 const VB_W = 320
-const VB_H = 180
-const PAD = { left: 32, right: 16, top: 16, bottom: 32 }
+const VB_H = 160
+const PAD = { left: 32, right: 12, top: 12, bottom: 28 }
 const PLOT_W = VB_W - PAD.left - PAD.right
 const PLOT_H = VB_H - PAD.top - PAD.bottom
 
-const maxUV = computed(() => Math.max(...uvValues.value, 1))
+const maxUV = computed(() => Math.max(...uvTrend.value.map(d => d.uv), 1))
 
-const points = computed(() => {
-  const records = trendRecords.value
-  if (!records.length) return []
-
-  return records.map((r, i) => {
-    const uv = Number(r.uv_index) || 0
-    const x = PAD.left + (i / Math.max(records.length - 1, 1)) * PLOT_W
-    const y = PAD.top + PLOT_H - (uv / maxUV.value) * PLOT_H
-
+const bars = computed(() => {
+  if (!uvTrend.value.length) return []
+  const count = uvTrend.value.length
+  const barW = PLOT_W / count * 0.7
+  const gap = PLOT_W / count
+  return uvTrend.value.map((d, i) => {
+    const barH = (d.uv / maxUV.value) * PLOT_H
     return {
-      x,
-      y,
-      uv,
-      time: (r.date_time || '').slice(11, 16),
+      x: PAD.left + i * gap + (gap - barW) / 2,
+      y: PAD.top + PLOT_H - barH,
+      w: barW,
+      h: barH,
+      uv: d.uv,
+      label: MONTH_NAMES[d.month - 1],
+      labelX: PAD.left + i * gap + gap / 2,
     }
   })
 })
 
-const polylinePoints = computed(() => points.value.map((p) => `${p.x},${p.y}`).join(' '))
-
 const yTicks = computed(() => {
   const max = maxUV.value
-  return [0, Math.round(max / 2), Math.round(max)].map((v) => ({
+  return [0, Math.round(max / 2 * 10) / 10, Math.round(max * 10) / 10].map(v => ({
     label: v,
     y: PAD.top + PLOT_H - (v / max) * PLOT_H,
   }))
 })
 
-const xLabels = computed(() => {
-  const pts = points.value
-  if (!pts.length) return []
-
-  const middleIndex = Math.floor((pts.length - 1) / 2)
-
-  return [
-    { x: pts[0].x, label: pts[0].time, anchor: 'start' },
-    { x: pts[middleIndex].x, label: pts[middleIndex].time, anchor: 'middle' },
-    { x: pts[pts.length - 1].x, label: pts[pts.length - 1].time, anchor: 'end' },
-  ]
-})
+const uvColor = (uv) => {
+  if (uv < 3) return '#4caf50'
+  if (uv < 6) return '#d4e157'
+  if (uv < 8) return '#ff9800'
+  if (uv < 11) return '#f44336'
+  return '#9c27b0'
+}
 
 const goToPrevention = () => {
-  router.push({
-    path: '/prevention',
-    query: {
-      city: selectedCity.value,
-      skinTone: selectedSkinTone.value,
-      avgUV: avgUV.value.toFixed(2),
-      effectiveUV: effectiveUV.value.toFixed(2),
-      risk: personalisedAdvice.value.risk,
-    },
-  })
+  router.push({ path: '/prevention' })
 }
 </script>
 
@@ -244,16 +96,7 @@ const goToPrevention = () => {
   <div class="page">
     <div class="breadcrumb">
       <span class="crumb-link" @click="router.push('/')">
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        >
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
           <polyline points="9 22 9 12 15 12 15 22" />
         </svg>
@@ -264,92 +107,84 @@ const goToPrevention = () => {
       <span class="current">Result</span>
     </div>
 
-    <h1 class="page-title">Personal UV Result</h1>
+    <h1 class="page-title">UV Trend Result</h1>
 
     <div class="card summary-card">
       <div class="summary-row">
         <span class="summary-label">Skin Tone:</span>
         <span class="summary-value">{{ selectedSkinTone }}</span>
       </div>
-
       <div class="summary-row">
-        <span class="summary-label">Location:</span>
+        <span class="summary-label">City:</span>
         <span class="summary-value">{{ selectedCity }}</span>
       </div>
+      <div class="summary-row">
+        <span class="summary-label">Year:</span>
+        <span class="summary-value">{{ selectedYear }}</span>
+      </div>
+    </div>
 
-      <div v-if="trendLoading" class="chart-state">Loading real database data…</div>
-      <div v-else-if="trendError" class="chart-state error">{{ trendError }}</div>
-      <div v-else-if="!points.length" class="chart-state">No trend data available</div>
+    <div class="card">
+      <div class="card-title">Monthly UV Index</div>
 
-      <svg
-        v-else
-        :viewBox="`0 0 ${VB_W} ${VB_H}`"
-        class="trend-svg"
-        aria-label="Real UV line chart"
-      >
+      <div v-if="loading" class="chart-state">Loading data…</div>
+      <div v-else-if="error" class="chart-state error">{{ error }}</div>
+      <div v-else-if="!uvTrend.length" class="chart-state">No data available</div>
+
+      <svg v-else :viewBox="`0 0 ${VB_W} ${VB_H}`" class="trend-svg">
         <g v-for="tick in yTicks" :key="tick.label">
-          <line
-            :x1="PAD.left"
-            :y1="tick.y"
-            :x2="PAD.left + PLOT_W"
-            :y2="tick.y"
-            stroke="var(--color-border)"
-            stroke-width="0.6"
-          />
-          <text
-            :x="PAD.left - 4"
-            :y="tick.y + 3"
-            class="tick-label"
-            text-anchor="end"
-          >
+          <line :x1="PAD.left" :y1="tick.y" :x2="PAD.left + PLOT_W" :y2="tick.y"
+            stroke="var(--color-border)" stroke-width="0.5" stroke-dasharray="3,2" />
+          <text :x="PAD.left - 4" :y="tick.y + 3" class="tick-label" text-anchor="end">
             {{ tick.label }}
           </text>
         </g>
 
-        <line
-          :x1="PAD.left"
-          :y1="PAD.top"
-          :x2="PAD.left"
-          :y2="PAD.top + PLOT_H"
-          stroke="var(--color-border)"
-          stroke-width="0.8"
-        />
-        <line
-          :x1="PAD.left"
-          :y1="PAD.top + PLOT_H"
-          :x2="PAD.left + PLOT_W"
-          :y2="PAD.top + PLOT_H"
-          stroke="var(--color-border)"
-          stroke-width="0.8"
+        <rect
+          v-for="bar in bars"
+          :key="bar.label"
+          :x="bar.x" :y="bar.y" :width="bar.w" :height="bar.h"
+          :fill="uvColor(bar.uv)"
+          rx="2"
         />
 
-        <polyline
-          :points="polylinePoints"
-          fill="none"
-          stroke="#ef8f84"
-          stroke-width="2.5"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        />
-
-        <g v-for="label in xLabels" :key="label.label + label.x">
-          <text
-            :x="label.x"
-            :y="PAD.top + PLOT_H + 16"
-            class="tick-label"
-            :text-anchor="label.anchor"
-          >
-            {{ label.label }}
-          </text>
-        </g>
+        <text
+          v-for="bar in bars"
+          :key="'lbl-' + bar.label"
+          :x="bar.labelX"
+          :y="PAD.top + PLOT_H + 16"
+          class="tick-label"
+          text-anchor="middle"
+        >
+          {{ bar.label }}
+        </text>
       </svg>
     </div>
 
-    <div class="card facts-card">
-      <p class="facts-intro">
-        All skin tones can be damaged by UV exposure.
-      </p>
+    <div v-if="cancerSummary" class="card">
+      <div class="card-title">Cancer Statistics</div>
+      <div class="stat-grid">
+        <div class="stat-item">
+          <div class="stat-value">{{ parseInt(cancerSummary.total_incidents).toLocaleString() }}</div>
+          <div class="stat-label">Total Incidents</div>
+        </div>
+        <div class="stat-item">
+          <div class="stat-value">{{ parseInt(cancerSummary.total_deaths).toLocaleString() }}</div>
+          <div class="stat-label">Total Deaths</div>
+        </div>
+        <div class="stat-item stat-wide">
+          <div class="stat-value stat-rate">{{ cancerSummary.mortality_rate }}%</div>
+          <div class="stat-label">Mortality Rate</div>
+        </div>
+        <div class="stat-item stat-full">
+          <div class="stat-label">Most Common Type</div>
+          <div class="stat-type">{{ cancerSummary.highest_type }}</div>
+        </div>
+      </div>
+    </div>
 
+    <div class="card facts-card">
+      <p class="facts-intro">All skin tones can be damaged by UV exposure.</p>
       <ul class="facts-list">
         <li>Australia has one of the highest skin cancer rates globally.</li>
         <li>Skin cancer kills more people than transport accidents in Australia.</li>
@@ -357,7 +192,7 @@ const goToPrevention = () => {
       </ul>
     </div>
 
-    <button class="btn btn-outline result-btn" @click="goToPrevention">
+    <button class="btn btn-outline" @click="goToPrevention">
       See Prevention Plan
     </button>
   </div>
@@ -370,33 +205,22 @@ const goToPrevention = () => {
   display: flex;
   align-items: center;
 }
+.current { text-decoration: underline; }
+.card-title { text-align: center; margin-bottom: 8px; }
 
-.current {
-  text-decoration: underline;
+.summary-card {
+  padding: 16px;
+  margin-bottom: 16px;
 }
-
-.summary-card,
-.facts-card {
-  padding: 18px 16px;
-  margin-bottom: 18px;
-}
-
 .summary-row {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
   font-size: 15px;
 }
-
-.summary-label {
-  font-weight: 700;
-  color: var(--color-text);
-}
-
-.summary-value {
-  color: var(--color-heading);
-}
+.summary-label { font-weight: 700; color: var(--color-text); }
+.summary-value { color: var(--color-heading); text-transform: capitalize; }
 
 .chart-state {
   font-size: 13px;
@@ -404,22 +228,44 @@ const goToPrevention = () => {
   text-align: center;
   padding: 24px 0;
 }
+.chart-state.error { color: var(--color-danger); }
+.trend-svg { width: 100%; display: block; margin-top: 4px; }
+.tick-label { font-size: 7px; fill: var(--color-text-muted); }
 
-.chart-state.error {
-  color: var(--color-danger);
-}
-
-.trend-svg {
-  width: 100%;
-  display: block;
+.stat-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
   margin-top: 8px;
 }
-
-.tick-label {
-  font-size: 8px;
-  fill: var(--color-text-muted);
+.stat-item {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 10px;
+  padding: 12px;
+  text-align: center;
+}
+.stat-wide { grid-column: span 2; }
+.stat-full { grid-column: span 2; }
+.stat-value {
+  font-size: 22px;
+  font-weight: 800;
+  color: var(--color-heading);
+}
+.stat-rate { color: #f44336; }
+.stat-label {
+  font-size: 11px;
+  color: var(--color-text-muted);
+  margin-top: 4px;
+}
+.stat-type {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text);
+  margin-top: 6px;
 }
 
+.facts-card { padding: 18px 16px; margin-bottom: 18px; }
 .facts-intro {
   text-align: center;
   font-size: 14px;
@@ -428,19 +274,13 @@ const goToPrevention = () => {
   font-style: italic;
   color: var(--color-text);
 }
-
-.facts-list {
-  padding-left: 20px;
-  margin: 0;
-}
-
+.facts-list { padding-left: 20px; margin: 0; }
 .facts-list li {
   font-size: 14px;
   line-height: 1.7;
   color: var(--color-text);
   margin-bottom: 10px;
 }
-
 .result-btn {
   display: block;
   width: 180px;

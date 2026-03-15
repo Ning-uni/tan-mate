@@ -1,16 +1,40 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import axios from 'axios'
 
 const router = useRouter()
 
 const selectedSkinTone = ref('')
 const selectedCity = ref('')
 const selectedYear = ref('')
+const dropdownLoading = ref(false)
 
 const skinTones = ['Light', 'Fair', 'Medium', 'Olive', 'Dark', 'Very Dark']
-const cities = ['Melbourne', 'Sydney', 'Brisbane', 'Perth', 'Adelaide', 'Hobart']
-const years = ['2024', '2023', '2022', '2021', '2020', '2019']
+const cities = ref([])
+const years = ref([])
+
+const CLOUDFRONT_URL = 'https://d3iem3sufxw3fg.cloudfront.net/city_year_dropdowns.json'
+
+async function initDropdowns() {
+  dropdownLoading.value = true
+  try {
+    const response = await axios.get(CLOUDFRONT_URL)
+    const data = response.data.city_year_dropdowns
+    cities.value = data.cities
+    years.value = data.years
+    if (cities.value.length > 0) selectedCity.value = cities.value[0].value
+    if (years.value.length > 0) selectedYear.value = years.value[0]
+  } catch (err) {
+    console.error('Failed to load dropdowns:', err)
+  } finally {
+    dropdownLoading.value = false
+  }
+}
+
+onMounted(() => {
+  initDropdowns()
+})
 
 const showResult = () => {
   router.push({
@@ -91,14 +115,14 @@ const showResult = () => {
 
     <div class="card step-card">
       <p class="step-title">Step 2: Select your city</p>
-      <select v-model="selectedCity" class="form-select">
-        <option disabled value="">Select your city</option>
+      <select v-model="selectedCity" class="form-select" :disabled="dropdownLoading">
+        <option disabled value="">{{ dropdownLoading ? 'Loading…' : 'Select your city' }}</option>
         <option
           v-for="city in cities"
-          :key="city"
-          :value="city"
+          :key="city.value"
+          :value="city.value"
         >
-          {{ city }}
+          {{ city.label }}
         </option>
       </select>
     </div>
