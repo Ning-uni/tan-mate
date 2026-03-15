@@ -315,6 +315,41 @@ const xLabels = computed(() => {
     </div>
 
     <div class="card">
+      <div class="card-title">UV Index Reference</div>
+      <table class="uv-table">
+        <thead>
+          <tr>
+            <th>UV Index</th>
+            <th>Skin Cancer Risk</th>
+            <th>Sun Screen</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="uv-cell uv-low">Low (1, 2)</td>
+            <td class="risk-cell risk-low">Low risk of skin cancer</td>
+            <td class="ss-cell ss-optional">Optional</td>
+          </tr>
+          <tr>
+            <td class="uv-cell uv-moderate">Moderate (3, 4, 5)</td>
+            <td class="risk-cell risk-moderate">High risk of skin cancer</td>
+            <td class="ss-cell ss-required" rowspan="4">Required</td>
+          </tr>
+          <tr>
+            <td class="uv-cell uv-high">High (6, 7)</td>
+            <td class="risk-cell risk-high" rowspan="3">At risk of skin cancer</td>
+          </tr>
+          <tr>
+            <td class="uv-cell uv-very-high">Very High (8, 9, 10)</td>
+          </tr>
+          <tr>
+            <td class="uv-cell uv-extreme">Extreme (&gt; 11)</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card">
       <div class="card-title">Real UV Trend Chart</div>
 
       <div v-if="trendLoading" class="chart-state">Loading real database data…</div>
@@ -522,4 +557,45 @@ const xLabels = computed(() => {
   margin-top: 10px;
   line-height: 1.5;
 }
+
+.uv-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+.uv-table thead th {
+  font-weight: 700;
+  text-align: center;
+  padding: 8px 6px;
+  font-size: 13px;
+}
+
+.uv-table td {
+  text-align: center;
+  padding: 8px 6px;
+  font-weight: 600;
+  vertical-align: middle;
+  border: 2px solid #f5ebe0;
+}
+
+/* UV Index column */
+.uv-cell { color: #000; border-radius: 4px; }
+.uv-low      { background: #4caf50; }
+.uv-moderate { background: #d4e157; }
+.uv-high     { background: #ff9800; }
+.uv-very-high { background: #f44336; color: #fff; }
+.uv-extreme  { background: #9c27b0; color: #fff; }
+
+/* Skin Cancer Risk column */
+.risk-cell { color: #fff; }
+.risk-low      { background: #4caf50; color: #000; }
+.risk-moderate { background: #ff9800; }
+.risk-high     { background: #f44336; }
+
+/* Sunscreen column */
+.ss-cell { color: #fff; }
+.ss-optional { background: #4caf50; color: #000; }
+.ss-required { background: #f44336; }
 </style>

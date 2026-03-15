@@ -35,31 +35,37 @@ const showResult = () => {
     <h1 class="page-title">Skin Chart</h1>
 
     <div class="card chart-card">
-      <div class="chart-grid">
-        <div class="chart-header">UV Index</div>
-        <div class="chart-header">Skin Cancer Risk</div>
-        <div class="chart-header">Sun Screen</div>
-
-        <div class="chart-label low">Low (1, 2)</div>
-        <div class="chart-cell risk-low">Low risk of<br />skin cancer</div>
-        <div class="chart-cell sunscreen-optional">Optional</div>
-
-        <div class="chart-label moderate">Moderate (3, 4, 5)</div>
-        <div class="chart-cell risk-medium">High risk of<br />skin cancer</div>
-        <div class="chart-cell sunscreen-required">Required</div>
-
-        <div class="chart-label high">High (6, 7)</div>
-        <div class="chart-cell risk-high"></div>
-        <div class="chart-cell sunscreen-required">Required</div>
-
-        <div class="chart-label very-high">Very High (8, 9, 10)</div>
-        <div class="chart-cell risk-very-high">At risk of skin cancer</div>
-        <div class="chart-cell sunscreen-required">Required</div>
-
-        <div class="chart-label extreme">Extreme (&gt; 11)</div>
-        <div class="chart-cell risk-extreme"></div>
-        <div class="chart-cell sunscreen-required">Required</div>
-      </div>
+      <table class="chart-table">
+        <thead>
+          <tr>
+            <th>UV Index</th>
+            <th>Skin Cancer Risk</th>
+            <th>Sun Screen</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="chart-label low">Low (1, 2)</td>
+            <td class="chart-cell risk-low">Low risk of<br />skin cancer</td>
+            <td class="chart-cell sunscreen-optional">Optional</td>
+          </tr>
+          <tr>
+            <td class="chart-label moderate">Moderate (3, 4, 5)</td>
+            <td class="chart-cell risk-medium">High risk of<br />skin cancer</td>
+            <td class="chart-cell sunscreen-required" rowspan="4">Required</td>
+          </tr>
+          <tr>
+            <td class="chart-label high">High (6, 7)</td>
+            <td class="chart-cell risk-high" rowspan="3">At risk of skin cancer</td>
+          </tr>
+          <tr>
+            <td class="chart-label very-high">Very High (8, 9, 10)</td>
+          </tr>
+          <tr>
+            <td class="chart-label extreme">Extreme (&gt; 11)</td>
+          </tr>
+        </tbody>
+      </table>
     </div>
 
     <h2 class="section-title">How UV Affects Your Skin?</h2>
@@ -150,14 +156,13 @@ const showResult = () => {
   margin-bottom: 22px;
 }
 
-.chart-grid {
-  display: grid;
-  grid-template-columns: 1.2fr 1.5fr 1fr;
-  gap: 6px;
-  align-items: stretch;
+.chart-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 4px;
 }
 
-.chart-header {
+.chart-table th {
   font-size: 12px;
   font-weight: 700;
   color: #4d2c17;
@@ -168,15 +173,14 @@ const showResult = () => {
 .chart-label,
 .chart-cell {
   min-height: 42px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
   text-align: center;
-  padding: 6px;
+  vertical-align: middle;
+  padding: 8px 6px;
   font-size: 11px;
   line-height: 1.3;
   color: #2c1a10;
   font-weight: 600;
+  border-radius: 4px;
 }
 
 .low {
