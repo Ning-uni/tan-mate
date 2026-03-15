@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted, watch, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import axios from 'axios'
 import { MONTH_NAMES } from '../constants.js'
@@ -21,13 +21,11 @@ const selectedYear = ref('')
 const uvTrend = ref([])
 const cancerSummary = ref(null)
 
-// avg / peak toggle
 const uvMode = ref('avg')
 
-// --- Load city/year dropdowns ---
+// -------------------- dropdowns --------------------
 async function initDropdowns() {
   dropdownLoading.value = true
-
   try {
     const response = await axios.get(API.CITY_YEAR_DROPDOWNS)
     const data = response.data.city_year_dropdowns
@@ -49,7 +47,7 @@ async function initDropdowns() {
   }
 }
 
-// --- Fetch trend data ---
+// -------------------- api data --------------------
 async function fetchTrendData() {
   if (!selectedCity.value || !selectedYear.value) {
     uvTrend.value = []
@@ -81,9 +79,6 @@ async function fetchTrendData() {
     cancerSummary.value = body?.cancer_data_available
       ? body.cancer_summary
       : null
-
-    console.log('trend body:', body)
-    console.log('uvTrend:', uvTrend.value)
   } catch (err) {
     console.error('trend-stat error:', err)
     error.value = 'Failed to load trend data.'
@@ -99,32 +94,108 @@ onMounted(async () => {
   await fetchTrendData()
 })
 
-// auto refresh when city/year changes
 watch([selectedCity, selectedYear], async ([city, year], [oldCity, oldYear]) => {
   if (!city || !year) return
   if (city === oldCity && year === oldYear) return
+
+  rangeStart.value = 1
+  rangeEnd.value = 12
   await fetchTrendData()
 })
 
-// --- Month range filter ---
+// -------------------- custom month slider --------------------
 const rangeStart = ref(1)
 const rangeEnd = ref(12)
 
-function onStartChange(e) {
-  const val = Number(e.target.value)
-  rangeStart.value = Math.min(val, rangeEnd.value)
+const sliderTrackRef = ref(null)
+const draggingThumb = ref(null) // 'start' | 'end' | null
+
+const minMonth = 1
+const maxMonth = 12
+
+const percentFromMonth = (month) => ((month - minMonth) / (maxMonth - minMonth)) * 100
+
+const monthFromClientX = (clientX) => {
+  const el = sliderTrackRef.value
+  if (!el) return minMonth
+
+  const rect = el.getBoundingClientRect()
+  const x = Math.min(Math.max(clientX - rect.left, 0), rect.width)
+  const ratio = rect.width === 0 ? 0 : x / rect.width
+  const month = Math.round(ratio * (maxMonth - minMonth) + minMonth)
+
+  return Math.min(Math.max(month, minMonth), maxMonth)
 }
 
-function onEndChange(e) {
-  const val = Number(e.target.value)
-  rangeEnd.value = Math.max(val, rangeStart.value)
-}
+const startPercent = computed(() => percentFromMonth(rangeStart.value))
+const endPercent = computed(() => percentFromMonth(rangeEnd.value))
 
 const rangeLabel = computed(() =>
   `${MONTH_NAMES[rangeStart.value - 1]} – ${MONTH_NAMES[rangeEnd.value - 1]}`
 )
 
-// --- Normalize trend data ---
+function updateDragging(clientX) {
+  if (!draggingThumb.value) return
+
+  const month = monthFromClientX(clientX)
+
+  if (draggingThumb.value === 'start') {
+    rangeStart.value = Math.min(month, rangeEnd.value)
+  } else if (draggingThumb.value === 'end') {
+    rangeEnd.value = Math.max(month, rangeStart.value)
+  }
+}
+
+function onTrackPointerDown(e) {
+  const clickedMonth = monthFromClientX(e.clientX)
+
+  const distToStart = Math.abs(clickedMonth - rangeStart.value)
+  const distToEnd = Math.abs(clickedMonth - rangeEnd.value)
+
+  if (distToStart <= distToEnd) {
+    draggingThumb.value = 'start'
+    rangeStart.value = Math.min(clickedMonth, rangeEnd.value)
+  } else {
+    draggingThumb.value = 'end'
+    rangeEnd.value = Math.max(clickedMonth, rangeStart.value)
+  }
+
+  window.addEventListener('pointermove', onGlobalPointerMove)
+  window.addEventListener('pointerup', onGlobalPointerUp)
+}
+
+function onStartThumbPointerDown(e) {
+  e.preventDefault()
+  e.stopPropagation()
+  draggingThumb.value = 'start'
+  window.addEventListener('pointermove', onGlobalPointerMove)
+  window.addEventListener('pointerup', onGlobalPointerUp)
+}
+
+function onEndThumbPointerDown(e) {
+  e.preventDefault()
+  e.stopPropagation()
+  draggingThumb.value = 'end'
+  window.addEventListener('pointermove', onGlobalPointerMove)
+  window.addEventListener('pointerup', onGlobalPointerUp)
+}
+
+function onGlobalPointerMove(e) {
+  updateDragging(e.clientX)
+}
+
+function onGlobalPointerUp() {
+  draggingThumb.value = null
+  window.removeEventListener('pointermove', onGlobalPointerMove)
+  window.removeEventListener('pointerup', onGlobalPointerUp)
+}
+
+onBeforeUnmount(() => {
+  window.removeEventListener('pointermove', onGlobalPointerMove)
+  window.removeEventListener('pointerup', onGlobalPointerUp)
+})
+
+// -------------------- normalize trend --------------------
 const normalizedTrend = computed(() =>
   (uvTrend.value || [])
     .map((item, index) => {
@@ -155,7 +226,7 @@ const filteredTrend = computed(() =>
   )
 )
 
-// --- Chart layout ---
+// -------------------- chart --------------------
 const VB_W = 320
 const VB_H = 160
 const PAD = { left: 32, right: 12, top: 12, bottom: 28 }
@@ -217,7 +288,7 @@ const goToPrevention = () => {
   router.push({ path: '/prevention' })
 }
 
-// --- Donut chart ---
+// -------------------- donut --------------------
 const DONUT_R = 50
 const donutCircumference = 2 * Math.PI * DONUT_R
 
@@ -371,30 +442,36 @@ const selectedCityLabel = computed(() => {
       <div class="range-filter">
         <div class="range-label">{{ rangeLabel }}</div>
 
-        <div class="dual-slider">
+        <div
+          ref="sliderTrackRef"
+          class="custom-slider"
+          @pointerdown="onTrackPointerDown"
+        >
+          <div class="custom-slider-track"></div>
+
           <div
-            class="slider-track-fill"
+            class="custom-slider-fill"
             :style="{
-              left: ((rangeStart - 1) / 11 * 100) + '%',
-              right: ((12 - rangeEnd) / 11 * 100) + '%'
+              left: startPercent + '%',
+              width: (endPercent - startPercent) + '%'
             }"
-          />
-          <input
-            type="range"
-            min="1"
-            max="12"
-            :value="rangeStart"
-            @input="onStartChange"
-            class="slider slider-start"
-          />
-          <input
-            type="range"
-            min="1"
-            max="12"
-            :value="rangeEnd"
-            @input="onEndChange"
-            class="slider slider-end"
-          />
+          ></div>
+
+          <button
+            type="button"
+            class="custom-thumb"
+            :style="{ left: startPercent + '%' }"
+            @pointerdown="onStartThumbPointerDown"
+            aria-label="Start month"
+          ></button>
+
+          <button
+            type="button"
+            class="custom-thumb"
+            :style="{ left: endPercent + '%' }"
+            @pointerdown="onEndThumbPointerDown"
+            aria-label="End month"
+          ></button>
         </div>
 
         <div class="range-months">
@@ -684,14 +761,14 @@ const selectedCityLabel = computed(() => {
   margin-bottom: 16px;
 }
 
-.dual-slider {
+.custom-slider {
   position: relative;
-  height: 20px;
+  height: 28px;
   margin: 0 8px;
+  touch-action: none;
 }
 
-.dual-slider::before {
-  content: '';
+.custom-slider-track {
   position: absolute;
   top: 50%;
   left: 0;
@@ -702,52 +779,28 @@ const selectedCityLabel = computed(() => {
   transform: translateY(-50%);
 }
 
-.slider-track-fill {
+.custom-slider-fill {
   position: absolute;
   top: 50%;
   height: 6px;
   background: linear-gradient(90deg, #ffa14d, #fa7305);
   border-radius: 999px;
   transform: translateY(-50%);
-  pointer-events: none;
 }
 
-.slider {
+.custom-thumb {
   position: absolute;
-  width: 100%;
-  height: 100%;
-  top: 0;
-  left: 0;
-  appearance: none;
-  background: transparent;
-  pointer-events: none;
-}
-
-.slider::-webkit-slider-thumb {
-  appearance: none;
+  top: 50%;
   width: 18px;
   height: 18px;
+  transform: translate(-50%, -50%);
   border-radius: 50%;
-  background: #fa7305;
   border: 2px solid #fff;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
-  pointer-events: all;
-  cursor: pointer;
-}
-
-.slider::-moz-range-thumb {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
   background: #fa7305;
-  border: 2px solid #fff;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
-  pointer-events: all;
   cursor: pointer;
+  padding: 0;
 }
-
-.slider-end { z-index: 2; }
-.slider-start { z-index: 1; }
 
 .range-months {
   display: flex;
