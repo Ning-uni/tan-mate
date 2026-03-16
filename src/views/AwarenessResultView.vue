@@ -71,7 +71,6 @@ async function fetchTrendData() {
     const body = typeof raw.body === 'string' ? JSON.parse(raw.body) : (raw.body ?? raw)
 
     uvTrend.value = Array.isArray(body) ? body : (body.uv_trend ?? body.records ?? [])
-
     cancerSummary.value = body?.cancer_data_available ? body.cancer_summary : null
   } catch (err) {
     console.error('trend-stat error:', err)
@@ -94,20 +93,25 @@ watch([selectedCity, selectedYear], async ([city, year], [oldCity, oldYear]) => 
   if (!city || !year) return
   if (city === oldCity && year === oldYear) return
 
-  rangeStart.value = 1
-  rangeEnd.value = 12
+  thumbA.value = 1
+  thumbB.value = 12
   await fetchTrendData()
 })
 
 // -------------------- custom month slider --------------------
-const rangeStart = ref(1)
-const rangeEnd = ref(12)
-
-const sliderTrackRef = ref(null)
-const draggingThumb = ref(null) // 'start' | 'end' | null
-
 const minMonth = 1
 const maxMonth = 12
+
+// 两个独立滑块，允许交叉/重叠
+const thumbA = ref(1)
+const thumbB = ref(12)
+
+const sliderTrackRef = ref(null)
+const draggingThumb = ref(null) // 'A' | 'B' | null
+const activeThumb = ref('B') // 当前显示在上层的滑块
+
+const rangeStart = computed(() => Math.min(thumbA.value, thumbB.value))
+const rangeEnd = computed(() => Math.max(thumbA.value, thumbB.value))
 
 const percentFromMonth = (month) => ((month - minMonth) / (maxMonth - minMonth)) * 100
 
@@ -123,57 +127,82 @@ const monthFromClientX = (clientX) => {
   return Math.min(Math.max(month, minMonth), maxMonth)
 }
 
-const startPercent = computed(() => percentFromMonth(rangeStart.value))
-const endPercent = computed(() => percentFromMonth(rangeEnd.value))
+const thumbAPercent = computed(() => percentFromMonth(thumbA.value))
+const thumbBPercent = computed(() => percentFromMonth(thumbB.value))
+
+const fillLeftPercent = computed(() => Math.min(thumbAPercent.value, thumbBPercent.value))
+const fillWidthPercent = computed(() => Math.abs(thumbBPercent.value - thumbAPercent.value))
 
 const rangeLabel = computed(
   () => `${MONTH_NAMES[rangeStart.value - 1]} – ${MONTH_NAMES[rangeEnd.value - 1]}`,
 )
+
+const thumbALabel = computed(() => MONTH_NAMES[thumbA.value - 1])
+const thumbBLabel = computed(() => MONTH_NAMES[thumbB.value - 1])
+
+const isOverlap = computed(() => thumbA.value === thumbB.value)
+
+const thumbAStyle = computed(() => ({
+  left: `${thumbAPercent.value}%`,
+  zIndex: activeThumb.value === 'A' ? 3 : 2,
+}))
+
+const thumbBStyle = computed(() => ({
+  left: `${thumbBPercent.value}%`,
+  zIndex: activeThumb.value === 'B' ? 3 : 2,
+}))
 
 function updateDragging(clientX) {
   if (!draggingThumb.value) return
 
   const month = monthFromClientX(clientX)
 
-  if (draggingThumb.value === 'start') {
-    rangeStart.value = Math.min(month, rangeEnd.value)
-  } else if (draggingThumb.value === 'end') {
-    rangeEnd.value = Math.max(month, rangeStart.value)
+  if (draggingThumb.value === 'A') {
+    thumbA.value = month
+    activeThumb.value = 'A'
+  } else if (draggingThumb.value === 'B') {
+    thumbB.value = month
+    activeThumb.value = 'B'
   }
+}
+
+function startDragging(which) {
+  draggingThumb.value = which
+  activeThumb.value = which
+  window.addEventListener('pointermove', onGlobalPointerMove)
+  window.addEventListener('pointerup', onGlobalPointerUp)
 }
 
 function onTrackPointerDown(e) {
   const clickedMonth = monthFromClientX(e.clientX)
 
-  const distToStart = Math.abs(clickedMonth - rangeStart.value)
-  const distToEnd = Math.abs(clickedMonth - rangeEnd.value)
+  const distToA = Math.abs(clickedMonth - thumbA.value)
+  const distToB = Math.abs(clickedMonth - thumbB.value)
 
-  if (distToStart <= distToEnd) {
-    draggingThumb.value = 'start'
-    rangeStart.value = Math.min(clickedMonth, rangeEnd.value)
+  let chosen = null
+
+  if (distToA < distToB) {
+    chosen = 'A'
+  } else if (distToB < distToA) {
+    chosen = 'B'
   } else {
-    draggingThumb.value = 'end'
-    rangeEnd.value = Math.max(clickedMonth, rangeStart.value)
+    // 距离相同的时候，优先选当前在上层那个
+    chosen = activeThumb.value
   }
 
-  window.addEventListener('pointermove', onGlobalPointerMove)
-  window.addEventListener('pointerup', onGlobalPointerUp)
+  if (chosen === 'A') {
+    thumbA.value = clickedMonth
+  } else {
+    thumbB.value = clickedMonth
+  }
+
+  startDragging(chosen)
 }
 
-function onStartThumbPointerDown(e) {
+function onThumbPointerDown(which, e) {
   e.preventDefault()
   e.stopPropagation()
-  draggingThumb.value = 'start'
-  window.addEventListener('pointermove', onGlobalPointerMove)
-  window.addEventListener('pointerup', onGlobalPointerUp)
-}
-
-function onEndThumbPointerDown(e) {
-  e.preventDefault()
-  e.stopPropagation()
-  draggingThumb.value = 'end'
-  window.addEventListener('pointermove', onGlobalPointerMove)
-  window.addEventListener('pointerup', onGlobalPointerUp)
+  startDragging(which)
 }
 
 function onGlobalPointerMove(e) {
@@ -230,7 +259,6 @@ const PLOT_H = VB_H - PAD.top - PAD.bottom
 
 const maxUV = computed(() => {
   const values = filteredTrend.value.map((d) => d.value).filter((v) => Number.isFinite(v))
-
   return values.length ? Math.max(...values, 1) : 1
 })
 
@@ -271,14 +299,12 @@ const yTicks = computed(() => {
 
 const uvColor = (uv) => {
   if (uvMode.value === 'avg') {
-    // Average UV: data range 0.4–2.7, above 2.7 = highest
     if (uv < 0.9) return '#FFE500'
     if (uv < 1.5) return '#FFC200'
     if (uv < 2.1) return '#FF8C00'
     if (uv < 2.7) return '#FF4500'
     return '#E53935'
   } else {
-    // Peak UV: standard thresholds
     if (uv < 3) return '#FFE500'
     if (uv < 6) return '#FFC200'
     if (uv < 8) return '#FF8C00'
@@ -439,26 +465,42 @@ const selectedCityLabel = computed(() => {
           <div
             class="custom-slider-fill"
             :style="{
-              left: startPercent + '%',
-              width: endPercent - startPercent + '%',
+              left: fillLeftPercent + '%',
+              width: fillWidthPercent + '%',
             }"
           ></div>
 
-          <button
-            type="button"
-            class="custom-thumb"
-            :style="{ left: startPercent + '%' }"
-            @pointerdown="onStartThumbPointerDown"
-            aria-label="Start month"
-          ></button>
+          <div class="thumb-group" :style="thumbAStyle">
+            <div
+              class="thumb-value-label"
+              :class="{ overlap: isOverlap && activeThumb === 'A' }"
+            >
+              {{ thumbALabel }}
+            </div>
+            <button
+              type="button"
+              class="custom-thumb"
+              :class="{ active: activeThumb === 'A' }"
+              @pointerdown="onThumbPointerDown('A', $event)"
+              aria-label="Month handle A"
+            ></button>
+          </div>
 
-          <button
-            type="button"
-            class="custom-thumb"
-            :style="{ left: endPercent + '%' }"
-            @pointerdown="onEndThumbPointerDown"
-            aria-label="End month"
-          ></button>
+          <div class="thumb-group" :style="thumbBStyle">
+            <div
+              class="thumb-value-label"
+              :class="{ overlap: isOverlap && activeThumb === 'B' }"
+            >
+              {{ thumbBLabel }}
+            </div>
+            <button
+              type="button"
+              class="custom-thumb"
+              :class="{ active: activeThumb === 'B' }"
+              @pointerdown="onThumbPointerDown('B', $event)"
+              aria-label="Month handle B"
+            ></button>
+          </div>
         </div>
 
         <div class="range-months">
@@ -704,6 +746,8 @@ const selectedCityLabel = computed(() => {
   box-shadow:
     0 10px 30px rgba(124, 77, 36, 0.1),
     0 4px 14px rgba(250, 115, 5, 0.08);
+  padding: 18px;
+  margin-bottom: 18px;
 }
 
 .card-title {
@@ -830,43 +874,76 @@ const selectedCityLabel = computed(() => {
 
 .custom-slider {
   position: relative;
-  height: 28px;
+  height: 58px;
   margin: 0 8px;
   touch-action: none;
 }
 
 .custom-slider-track {
   position: absolute;
-  top: 50%;
+  top: 38px;
   left: 0;
   right: 0;
   height: 6px;
   background: #f1d7c5;
   border-radius: 999px;
-  transform: translateY(-50%);
 }
 
 .custom-slider-fill {
   position: absolute;
-  top: 50%;
+  top: 38px;
   height: 6px;
   background: linear-gradient(90deg, #ffa14d, #fa7305);
   border-radius: 999px;
-  transform: translateY(-50%);
+}
+
+.thumb-group {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.thumb-value-label {
+  min-width: 42px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #fff7f1;
+  border: 1px solid rgba(250, 115, 5, 0.28);
+  color: #8b4f28;
+  font-size: 11px;
+  font-weight: 800;
+  text-align: center;
+  line-height: 1.2;
+  margin-bottom: 8px;
+  box-shadow: 0 2px 8px rgba(250, 115, 5, 0.08);
+  white-space: nowrap;
+}
+
+.thumb-value-label.overlap {
+  background: #fa7305;
+  color: #fff;
+  border-color: #fa7305;
 }
 
 .custom-thumb {
-  position: absolute;
-  top: 50%;
   width: 18px;
   height: 18px;
-  transform: translate(-50%, -50%);
   border-radius: 50%;
   border: 2px solid #fff;
   background: #fa7305;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
   cursor: pointer;
   padding: 0;
+}
+
+.custom-thumb.active {
+  transform: scale(1.08);
+  box-shadow:
+    0 0 0 4px rgba(250, 115, 5, 0.14),
+    0 2px 8px rgba(0, 0, 0, 0.18);
 }
 
 .range-months {
@@ -1106,19 +1183,24 @@ const selectedCityLabel = computed(() => {
   .page-title {
     font-size: 1.7rem;
   }
+
   .glass-card {
     border-radius: 18px;
   }
+
   .summary-row {
     flex-direction: column;
     align-items: flex-start;
   }
+
   .summary-select {
     width: 100%;
   }
+
   .cancer-stats-row {
     flex-direction: column;
   }
+
   .home-card {
     padding: 28px 18px 22px;
     border-radius: 18px;
@@ -1127,6 +1209,15 @@ const selectedCityLabel = computed(() => {
   .home-btn {
     width: 100%;
     min-width: unset;
+  }
+
+  .custom-slider {
+    height: 62px;
+  }
+
+  .thumb-value-label {
+    font-size: 10px;
+    min-width: 40px;
   }
 }
 </style>
