@@ -102,13 +102,13 @@ watch([selectedCity, selectedYear], async ([city, year], [oldCity, oldYear]) => 
 const minMonth = 1
 const maxMonth = 12
 
-// 两个独立滑块，允许交叉/重叠
+
 const thumbA = ref(1)
 const thumbB = ref(12)
 
 const sliderTrackRef = ref(null)
 const draggingThumb = ref(null) // 'A' | 'B' | null
-const activeThumb = ref('B') // 当前显示在上层的滑块
+const activeThumb = ref('B') 
 
 const rangeStart = computed(() => Math.min(thumbA.value, thumbB.value))
 const rangeEnd = computed(() => Math.max(thumbA.value, thumbB.value))
@@ -186,7 +186,6 @@ function onTrackPointerDown(e) {
   } else if (distToB < distToA) {
     chosen = 'B'
   } else {
-    // 距离相同的时候，优先选当前在上层那个
     chosen = activeThumb.value
   }
 
@@ -296,21 +295,37 @@ const yTicks = computed(() => {
     y: PAD.top + PLOT_H - (v / max) * PLOT_H,
   }))
 })
+const globalUVRange = computed(() => {
+  const values = (uvTrend.value || [])
+    .flatMap((item) => [
+      Number(item.avg_uv ?? item.uv ?? item.uv_index ?? 0),
+      Number(item.peak_uv ?? item.peak ?? 0),
+    ])
+    .filter((v) => Number.isFinite(v))
 
-const uvColor = (uv) => {
-  if (uvMode.value === 'avg') {
-    if (uv < 0.9) return '#FFE500'
-    if (uv < 1.5) return '#FFC200'
-    if (uv < 2.1) return '#FF8C00'
-    if (uv < 2.7) return '#FF4500'
-    return '#E53935'
-  } else {
-    if (uv < 3) return '#FFE500'
-    if (uv < 6) return '#FFC200'
-    if (uv < 8) return '#FF8C00'
-    if (uv < 11) return '#FF4500'
-    return '#E53935'
+  if (!values.length) {
+    return { min: 0, max: 1 }
   }
+
+  return {
+    min: Math.min(...values),
+    max: Math.max(...values),
+  }
+})
+const uvColor = (uv) => {
+  const min = globalUVRange.value.min
+  const max = globalUVRange.value.max
+
+  if (!Number.isFinite(uv)) return '#FFE500'
+  if (max <= min) return '#FFE500'
+
+  const ratio = (uv - min) / (max - min)
+
+  if (ratio < 0.2) return '#FFE500'
+  if (ratio < 0.4) return '#FFC200'
+  if (ratio < 0.6) return '#FF8C00'
+  if (ratio < 0.8) return '#FF4500'
+  return '#E53935'
 }
 
 const goToPrevention = () => {
