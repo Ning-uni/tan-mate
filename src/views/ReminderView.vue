@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { store } from '../store.js'
 import { generateICS } from '../composables/uvHelpers.js'
+import Breadcrumb from '../components/Breadcrumb.vue'
 
 const router = useRouter()
 
@@ -57,20 +58,7 @@ function addToCalendar() {
     <div class="floating floating-2"></div>
 
     <div class="page page-content">
-      <div class="breadcrumb">
-        <span class="crumb-link" @click="router.push('/')">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-            <polyline points="9 22 9 12 15 12 15 22" />
-          </svg>
-        </span>
-        <span class="sep">›</span>
-        <span class="crumb-link" @click="router.push('/uv-search')">UV Search</span>
-        <span class="sep">›</span>
-        <span class="sep-ellipsis">…</span>
-        <span class="sep">›</span>
-        <span class="current">Reminder</span>
-      </div>
+      <Breadcrumb :crumbs="[{ label: 'UV Index', path: '/uv-search' }, { label: '…' }, { label: 'Reminder', current: true }]" />
 
       <h1 class="page-title">Sunscreen Reminder</h1>
 
@@ -216,43 +204,6 @@ function addToCalendar() {
   bottom: 110px;
   background: rgba(250, 115, 5, 0.18);
   animation: floatMove 9s ease-in-out infinite 1.2s;
-}
-
-.breadcrumb {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-bottom: 16px;
-  color: #8d6a55;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.crumb-link {
-  cursor: pointer;
-  color: #8d6a55;
-  display: inline-flex;
-  align-items: center;
-  transition: color 0.2s ease, transform 0.2s ease;
-}
-
-.crumb-link:hover {
-  color: #c86300;
-  transform: translateY(-1px);
-}
-
-.current {
-  text-decoration: underline;
-  color: #6a2f00;
-  font-weight: 800;
-}
-
-.sep,
-.sep-ellipsis {
-  color: #b88c72;
 }
 
 .page-title {
