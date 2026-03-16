@@ -48,8 +48,8 @@ function tagClass(priority) {
         </div>
         <p class="pumps-label">Recommended for full body coverage</p>
 
-        <button class="btn btn-primary reminder-btn mb-4" @click="router.push('/reminder')">
-          🔔 Set Sunscreen Reminder
+        <button class="btn btn-primary reminder-btn" @click="router.push('/reminder')">
+        🔔 Set Sunscreen Reminder
         </button>
 
         <div class="tips-list">
@@ -223,13 +223,17 @@ function tagClass(priority) {
 
 .reminder-btn {
   display: block;
-  width: 230px;
+  width: 100%;
+  max-width: 420px;
   margin: 0 auto 18px;
+  padding: 14px 22px;
   border-radius: 14px;
   font-weight: 800;
   transition:
     transform 0.25s ease,
-    box-shadow 0.25s ease;
+    box-shadow 0.25s ease,
+    background 0.25s ease,
+    border-color 0.25s ease;
 }
 
 .reminder-btn:hover {
