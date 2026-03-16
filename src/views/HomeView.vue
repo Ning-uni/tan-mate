@@ -13,10 +13,10 @@ const router = useRouter()
 
     <!-- Hero Banner -->
     <div class="hero">
+      <div class="hero-img"></div>
       <div class="hero-overlay"></div>
       <div class="hero-content">
         <h1 class="hero-title">Sun smart, Stay safe.</h1>
-
         <div class="hero-bar"></div>
       </div>
     </div>
@@ -172,11 +172,16 @@ const router = useRouter()
   position: relative;
   width: 100vw;
   margin-left: calc(50% - 50vw);
-  height: 400px;
+  height: 520px;
   overflow: hidden;
+  margin-bottom: 36px;
+}
+
+.hero-img {
+  position: absolute;
+  inset: 0;
   background: url('https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=1600&q=80')
     center/cover no-repeat;
-  margin-bottom: 36px;
 }
 
 .hero-overlay {
