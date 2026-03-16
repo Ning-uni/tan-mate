@@ -561,7 +561,7 @@ const selectedCityLabel = computed(() => {
             <div class="cstat-value cstat-red">
               {{ parseInt(cancerSummary.total_deaths || 0).toLocaleString() }}
             </div>
-            <div class="cstat-label">Total Deaths</div>
+            <div class="cstat-label">Estimated Deaths</div>
           </div>
         </div>
 
@@ -1037,6 +1037,8 @@ const selectedCityLabel = computed(() => {
 .cancer-type {
   display: flex;
   flex-direction: column;
+  align-items: center;
+  text-align: center;
   gap: 5px;
   padding-top: 10px;
   border-top: 1px solid rgba(223, 193, 172, 0.7);
