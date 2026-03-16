@@ -1,355 +1,579 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch, onBeforeUnmount } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import axios from 'axios'
+import { MONTH_NAMES } from '../constants.js'
+import { API } from '../config/api.js'
+import Breadcrumb from '../components/Breadcrumb.vue'
 
 const router = useRouter()
 const route = useRoute()
 
-const HEAT_TREND_API = 'https://1dmsdrfft0.execute-api.ap-southeast-2.amazonaws.com/dev/heat-trend'
+const loading = ref(false)
+const dropdownLoading = ref(false)
+const error = ref('')
 
-const cityOptions = ['Melbourne', 'Sydney', 'Brisbane', 'Perth', 'Adelaide', 'Hobart']
+const cities = ref([])
+const years = ref([])
 
-const routeSkinToneMap = {
-  Light: 'Light',
-  Fair: 'Fair',
-  Medium: 'Medium',
-  Olive: 'Olive',
-  Dark: 'Dark',
-  'Very Dark': 'Very Dark',
-}
+const selectedCity = ref('')
+const selectedYear = ref('')
 
-const selectedCity = ref('Melbourne')
-const selectedSkinTone = ref('Medium')
-const filterMonth = ref(12)
-const filterDay = ref(18)
-const filterHour = ref(10)
+const uvTrend = ref([])
+const cancerSummary = ref(null)
 
-const trendLoading = ref(false)
-const trendError = ref('')
-const trendRecords = ref([])
+const uvMode = ref('avg')
 
-const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+// -------------------- dropdowns --------------------
+async function initDropdowns() {
+  dropdownLoading.value = true
+  try {
+    const response = await axios.get(API.CITY_YEAR_DROPDOWNS)
+    const data = response.data.city_year_dropdowns
 
-const pad = (n) => String(n).padStart(2, '0')
+    cities.value = data?.cities ?? []
+    years.value = data?.years ?? []
 
-const skinRiskModifier = {
-  Light: 2,
-  Fair: 1,
-  Medium: 0,
-  Olive: -1,
-  Dark: -2,
-  'Very Dark': -3,
-}
-
-function hydrateFromRoute() {
-  const routeSkinTone = route.query.skinTone
-  const routeCity = route.query.city
-  const routeYear = route.query.year
-
-  if (routeSkinTone && routeSkinToneMap[routeSkinTone]) {
-    selectedSkinTone.value = routeSkinToneMap[routeSkinTone]
-  }
-
-  if (routeCity && cityOptions.includes(routeCity)) {
-    selectedCity.value = routeCity
-  }
-
-  if (routeYear) {
-    const yearNum = Number(routeYear)
-    if (!Number.isNaN(yearNum)) {
-      filterMonth.value = 12
-      filterDay.value = 18
-      filterHour.value = 10
+    if (!selectedCity.value && cities.value.length > 0) {
+      selectedCity.value = cities.value[0].value
     }
+    if (!selectedYear.value && years.value.length > 0) {
+      selectedYear.value = years.value[0]
+    }
+  } catch (err) {
+    console.error('Failed to load dropdowns:', err)
+    error.value = 'Failed to load city and year options.'
+  } finally {
+    dropdownLoading.value = false
   }
 }
 
-async function fetchHeatTrend() {
-  trendLoading.value = true
-  trendError.value = ''
-  trendRecords.value = []
+// -------------------- api data --------------------
+async function fetchTrendData() {
+  if (!selectedCity.value || !selectedYear.value) {
+    uvTrend.value = []
+    cancerSummary.value = null
+    return
+  }
+
+  loading.value = true
+  error.value = ''
 
   try {
-    const m = pad(filterMonth.value)
-    const d = pad(filterDay.value)
-    const h = pad(filterHour.value)
-
-    const startDate = `2024-${m}-${d} ${h}:00:00`
-    const endDate = `2024-${m}-${d} ${h}:30:00`
-
-    const response = await fetch(HEAT_TREND_API, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        startDate,
-        endDate,
-      }),
+    const res = await axios.get(API.TREND_STAT, {
+      params: {
+        city_name: selectedCity.value,
+        year: selectedYear.value,
+      },
     })
 
-    if (!response.ok) {
-      const errorDetails = await response.text()
-      throw new Error(`Server said: ${response.status} - ${errorDetails}`)
-    }
+    const raw = res.data
+    const body = typeof raw.body === 'string' ? JSON.parse(raw.body) : (raw.body ?? raw)
 
-    const raw = await response.json()
-    console.log('RAW API RESPONSE:', raw)
-
-    let parsed = raw
-
-    if (raw && typeof raw.body === 'string') {
-      parsed = JSON.parse(raw.body)
-    } else if (raw && typeof raw.body === 'object' && raw.body !== null) {
-      parsed = raw.body
-    }
-
-    console.log('PARSED DATA:', parsed)
-
-    trendRecords.value = Array.isArray(parsed.records) ? parsed.records : []
-
-    if (!trendRecords.value.length) {
-      trendError.value = 'No records returned from API.'
-    }
-  } catch (error) {
-    console.error('fetchHeatTrend error:', error)
-    trendError.value = error.message || 'Failed to load UV trend data.'
+    uvTrend.value = Array.isArray(body) ? body : (body.uv_trend ?? body.records ?? [])
+    cancerSummary.value = body?.cancer_data_available ? body.cancer_summary : null
+  } catch (err) {
+    console.error('trend-stat error:', err)
+    error.value = 'Failed to load trend data.'
+    uvTrend.value = []
+    cancerSummary.value = null
   } finally {
-    trendLoading.value = false
+    loading.value = false
   }
 }
 
 onMounted(async () => {
-  hydrateFromRoute()
-  await fetchHeatTrend()
+  await initDropdowns()
+  if (route.query.city) selectedCity.value = route.query.city
+  if (route.query.year) selectedYear.value = route.query.year
+  await fetchTrendData()
 })
 
-const uvValues = computed(() => trendRecords.value.map((r) => Number(r.uv_index) || 0))
+watch([selectedCity, selectedYear], async ([city, year], [oldCity, oldYear]) => {
+  if (!city || !year) return
+  if (city === oldCity && year === oldYear) return
 
-const avgUV = computed(() => {
-  if (!uvValues.value.length) return 0
-  const sum = uvValues.value.reduce((acc, value) => acc + value, 0)
-  return sum / uvValues.value.length
+  thumbA.value = 1
+  thumbB.value = 12
+  await fetchTrendData()
 })
 
-const effectiveUV = computed(() => {
-  const modifier = skinRiskModifier[selectedSkinTone.value] ?? 0
-  return avgUV.value + modifier
+// -------------------- custom month slider --------------------
+const minMonth = 1
+const maxMonth = 12
+
+// 两个独立滑块，允许交叉/重叠
+const thumbA = ref(1)
+const thumbB = ref(12)
+
+const sliderTrackRef = ref(null)
+const draggingThumb = ref(null) // 'A' | 'B' | null
+const activeThumb = ref('B') // 当前显示在上层的滑块
+
+const rangeStart = computed(() => Math.min(thumbA.value, thumbB.value))
+const rangeEnd = computed(() => Math.max(thumbA.value, thumbB.value))
+
+const percentFromMonth = (month) => ((month - minMonth) / (maxMonth - minMonth)) * 100
+
+const monthFromClientX = (clientX) => {
+  const el = sliderTrackRef.value
+  if (!el) return minMonth
+
+  const rect = el.getBoundingClientRect()
+  const x = Math.min(Math.max(clientX - rect.left, 0), rect.width)
+  const ratio = rect.width === 0 ? 0 : x / rect.width
+  const month = Math.round(ratio * (maxMonth - minMonth) + minMonth)
+
+  return Math.min(Math.max(month, minMonth), maxMonth)
+}
+
+const thumbAPercent = computed(() => percentFromMonth(thumbA.value))
+const thumbBPercent = computed(() => percentFromMonth(thumbB.value))
+
+const fillLeftPercent = computed(() => Math.min(thumbAPercent.value, thumbBPercent.value))
+const fillWidthPercent = computed(() => Math.abs(thumbBPercent.value - thumbAPercent.value))
+
+const rangeLabel = computed(
+  () => `${MONTH_NAMES[rangeStart.value - 1]} – ${MONTH_NAMES[rangeEnd.value - 1]}`,
+)
+
+const thumbALabel = computed(() => MONTH_NAMES[thumbA.value - 1])
+const thumbBLabel = computed(() => MONTH_NAMES[thumbB.value - 1])
+
+const isOverlap = computed(() => thumbA.value === thumbB.value)
+
+const thumbAStyle = computed(() => ({
+  left: `${thumbAPercent.value}%`,
+  zIndex: activeThumb.value === 'A' ? 3 : 2,
+}))
+
+const thumbBStyle = computed(() => ({
+  left: `${thumbBPercent.value}%`,
+  zIndex: activeThumb.value === 'B' ? 3 : 2,
+}))
+
+function updateDragging(clientX) {
+  if (!draggingThumb.value) return
+
+  const month = monthFromClientX(clientX)
+
+  if (draggingThumb.value === 'A') {
+    thumbA.value = month
+    activeThumb.value = 'A'
+  } else if (draggingThumb.value === 'B') {
+    thumbB.value = month
+    activeThumb.value = 'B'
+  }
+}
+
+function startDragging(which) {
+  draggingThumb.value = which
+  activeThumb.value = which
+  window.addEventListener('pointermove', onGlobalPointerMove)
+  window.addEventListener('pointerup', onGlobalPointerUp)
+}
+
+function onTrackPointerDown(e) {
+  const clickedMonth = monthFromClientX(e.clientX)
+
+  const distToA = Math.abs(clickedMonth - thumbA.value)
+  const distToB = Math.abs(clickedMonth - thumbB.value)
+
+  let chosen = null
+
+  if (distToA < distToB) {
+    chosen = 'A'
+  } else if (distToB < distToA) {
+    chosen = 'B'
+  } else {
+    // 距离相同的时候，优先选当前在上层那个
+    chosen = activeThumb.value
+  }
+
+  if (chosen === 'A') {
+    thumbA.value = clickedMonth
+  } else {
+    thumbB.value = clickedMonth
+  }
+
+  startDragging(chosen)
+}
+
+function onThumbPointerDown(which, e) {
+  e.preventDefault()
+  e.stopPropagation()
+  startDragging(which)
+}
+
+function onGlobalPointerMove(e) {
+  updateDragging(e.clientX)
+}
+
+function onGlobalPointerUp() {
+  draggingThumb.value = null
+  window.removeEventListener('pointermove', onGlobalPointerMove)
+  window.removeEventListener('pointerup', onGlobalPointerUp)
+}
+
+onBeforeUnmount(() => {
+  window.removeEventListener('pointermove', onGlobalPointerMove)
+  window.removeEventListener('pointerup', onGlobalPointerUp)
 })
 
-const personalisedAdvice = computed(() => {
-  const uv = effectiveUV.value
+// -------------------- normalize trend --------------------
+const normalizedTrend = computed(() =>
+  (uvTrend.value || [])
+    .map((item, index) => {
+      const month = Number(item.month)
+      const avgUV = Number(item.avg_uv ?? item.uv ?? item.uv_index ?? 0)
+      const peakUV = Number(item.peak_uv ?? item.peak ?? 0)
+      const value = uvMode.value === 'avg' ? avgUV : peakUV
 
-  if (uv < 3) {
-    return {
-      risk: 'Low UV exposure risk',
-      advice: 'Minimal protection is needed, but sunglasses are still recommended outdoors.',
-      color: '#4caf50',
-    }
-  }
+      return {
+        id: `bar-${month || 'x'}-${index}`,
+        month,
+        avgUV,
+        peakUV,
+        value,
+      }
+    })
+    .filter(
+      (item) =>
+        Number.isFinite(item.month) &&
+        item.month >= 1 &&
+        item.month <= 12 &&
+        Number.isFinite(item.value),
+    ),
+)
 
-  if (uv < 6) {
-    return {
-      risk: 'Moderate UV exposure risk',
-      advice: 'Use sunscreen, sunglasses, and basic sun protection when outside.',
-      color: '#ff9800',
-    }
-  }
+const filteredTrend = computed(() =>
+  normalizedTrend.value.filter((d) => d.month >= rangeStart.value && d.month <= rangeEnd.value),
+)
 
-  if (uv < 8) {
-    return {
-      risk: 'High UV exposure risk',
-      advice: 'Apply SPF 50+ sunscreen, wear a hat, and seek shade during outdoor activities.',
-      color: '#f57c00',
-    }
-  }
-
-  if (uv < 11) {
-    return {
-      risk: 'Very high UV exposure risk',
-      advice: 'Use full sun protection and avoid staying outside too long during peak UV time.',
-      color: '#f44336',
-    }
-  }
-
-  return {
-    risk: 'Extreme UV exposure risk',
-    advice: 'Avoid direct sun exposure during peak hours and use maximum sun protection.',
-    color: '#9c27b0',
-  }
-})
-
+// -------------------- chart --------------------
 const VB_W = 320
-const VB_H = 180
-const PAD = { left: 32, right: 16, top: 16, bottom: 32 }
+const VB_H = 160
+const PAD = { left: 32, right: 12, top: 12, bottom: 28 }
 const PLOT_W = VB_W - PAD.left - PAD.right
 const PLOT_H = VB_H - PAD.top - PAD.bottom
 
-const maxUV = computed(() => Math.max(...uvValues.value, 1))
+const maxUV = computed(() => {
+  const values = filteredTrend.value.map((d) => d.value).filter((v) => Number.isFinite(v))
+  return values.length ? Math.max(...values, 1) : 1
+})
 
-const points = computed(() => {
-  const records = trendRecords.value
-  if (!records.length) return []
+const bars = computed(() => {
+  if (!filteredTrend.value.length) return []
 
-  return records.map((r, i) => {
-    const uv = Number(r.uv_index) || 0
-    const x = PAD.left + (i / Math.max(records.length - 1, 1)) * PLOT_W
-    const y = PAD.top + PLOT_H - (uv / maxUV.value) * PLOT_H
+  const count = filteredTrend.value.length
+  const barW = (PLOT_W / count) * 0.7
+  const gap = PLOT_W / count
+
+  return filteredTrend.value.map((d, i) => {
+    const safeValue = Number.isFinite(d.value) ? d.value : 0
+    const safeMonth = Number.isFinite(d.month) ? d.month : 1
+    const barH = (safeValue / maxUV.value) * PLOT_H
 
     return {
-      x,
-      y,
-      uv,
-      time: (r.date_time || '').slice(11, 16),
+      id: d.id,
+      x: PAD.left + i * gap + (gap - barW) / 2,
+      y: PAD.top + PLOT_H - barH,
+      w: barW,
+      h: barH,
+      value: safeValue,
+      label: MONTH_NAMES[safeMonth - 1] ?? `M${safeMonth}`,
+      labelX: PAD.left + i * gap + gap / 2,
     }
   })
 })
 
-const polylinePoints = computed(() => points.value.map((p) => `${p.x},${p.y}`).join(' '))
-
 const yTicks = computed(() => {
-  const max = maxUV.value
-  return [0, Math.round(max / 2), Math.round(max)].map((v) => ({
+  const max = Number.isFinite(maxUV.value) && maxUV.value > 0 ? maxUV.value : 1
+
+  return [0, Math.round((max / 2) * 10) / 10, Math.round(max * 10) / 10].map((v, i) => ({
+    id: `tick-${i}`,
     label: v,
     y: PAD.top + PLOT_H - (v / max) * PLOT_H,
   }))
 })
 
-const xLabels = computed(() => {
-  const pts = points.value
-  if (!pts.length) return []
-
-  const middleIndex = Math.floor((pts.length - 1) / 2)
-
-  return [
-    { x: pts[0].x, label: pts[0].time, anchor: 'start' },
-    { x: pts[middleIndex].x, label: pts[middleIndex].time, anchor: 'middle' },
-    { x: pts[pts.length - 1].x, label: pts[pts.length - 1].time, anchor: 'end' },
-  ]
-})
+const uvColor = (uv) => {
+  if (uvMode.value === 'avg') {
+    if (uv < 0.9) return '#FFE500'
+    if (uv < 1.5) return '#FFC200'
+    if (uv < 2.1) return '#FF8C00'
+    if (uv < 2.7) return '#FF4500'
+    return '#E53935'
+  } else {
+    if (uv < 3) return '#FFE500'
+    if (uv < 6) return '#FFC200'
+    if (uv < 8) return '#FF8C00'
+    if (uv < 11) return '#FF4500'
+    return '#E53935'
+  }
+}
 
 const goToPrevention = () => {
-  router.push({
-    path: '/prevention',
-    query: {
-      city: selectedCity.value,
-      skinTone: selectedSkinTone.value,
-      avgUV: avgUV.value.toFixed(2),
-      effectiveUV: effectiveUV.value.toFixed(2),
-      risk: personalisedAdvice.value.risk,
-    },
-  })
+  router.push('/uv-search')
 }
+
+// -------------------- donut --------------------
+const DONUT_R = 50
+const donutCircumference = 2 * Math.PI * DONUT_R
+
+const deathsArc = computed(() => {
+  if (!cancerSummary.value) return 0
+
+  const deaths = parseInt(cancerSummary.value.total_deaths || 0)
+  const incidents = parseInt(cancerSummary.value.total_incidents || 0)
+
+  if (!incidents || !Number.isFinite(deaths) || !Number.isFinite(incidents)) return 0
+
+  const ratio = deaths / incidents
+  return ratio * donutCircumference
+})
+
+const selectedCityLabel = computed(() => {
+  const match = cities.value.find((c) => c.value === selectedCity.value)
+  return match?.label ?? selectedCity.value
+})
 </script>
 
 <template>
-  <div class="page">
-    <div class="breadcrumb">
-      <span class="crumb-link" @click="router.push('/')">
-        <svg
-          width="16"
-          height="16"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          stroke-width="2"
-          stroke-linecap="round"
-          stroke-linejoin="round"
+  <div class="page result-page">
+    <div class="bg-overlay"></div>
+    <div class="floating floating-1"></div>
+    <div class="floating floating-2"></div>
+
+    <Breadcrumb
+      :crumbs="[
+        { label: 'Skin Risk', path: '/skin-chart' },
+        { label: 'Awareness', path: '/skin-chart' },
+        { label: 'Result', current: true },
+      ]"
+    />
+
+    <h1 class="page-title"></h1>
+
+    <div class="card summary-card glass-card">
+      <div class="summary-row summary-row-select">
+        <label class="summary-label" for="city-select">City:</label>
+        <select
+          id="city-select"
+          v-model="selectedCity"
+          class="summary-select"
+          :disabled="dropdownLoading || loading"
         >
-          <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
-          <polyline points="9 22 9 12 15 12 15 22" />
-        </svg>
-      </span>
-      <span class="sep">›</span>
-      <span class="crumb-link" @click="router.push('/skin-chart')">Awareness</span>
-      <span class="sep">›</span>
-      <span class="current">Result</span>
+          <option disabled value="">
+            {{ dropdownLoading ? 'Loading cities...' : 'Select city' }}
+          </option>
+          <option v-for="city in cities" :key="city.value" :value="city.value">
+            {{ city.label }}
+          </option>
+        </select>
+      </div>
+
+      <div class="summary-row summary-row-select">
+        <label class="summary-label" for="year-select">Year:</label>
+        <select
+          id="year-select"
+          v-model="selectedYear"
+          class="summary-select"
+          :disabled="dropdownLoading || loading"
+        >
+          <option disabled value="">
+            {{ dropdownLoading ? 'Loading years...' : 'Select year' }}
+          </option>
+          <option v-for="year in years" :key="year" :value="year">
+            {{ year }}
+          </option>
+        </select>
+      </div>
     </div>
 
-    <h1 class="page-title">Personal UV Result</h1>
+    <div class="card glass-card">
+      <div class="card-title">Monthly UV Index</div>
 
-    <div class="card summary-card">
-      <div class="summary-row">
-        <span class="summary-label">Skin Tone:</span>
-        <span class="summary-value">{{ selectedSkinTone }}</span>
+      <div class="toggle-wrap">
+        <button
+          class="toggle-btn"
+          :class="{ active: uvMode === 'avg' }"
+          @click="uvMode = 'avg'"
+          type="button"
+        >
+          Average UV
+        </button>
+        <button
+          class="toggle-btn"
+          :class="{ active: uvMode === 'peak' }"
+          @click="uvMode = 'peak'"
+          type="button"
+        >
+          Peak UV
+        </button>
       </div>
 
-      <div class="summary-row">
-        <span class="summary-label">Location:</span>
-        <span class="summary-value">{{ selectedCity }}</span>
-      </div>
+      <div v-if="loading" class="chart-state">Loading data…</div>
+      <div v-else-if="error" class="chart-state error">{{ error }}</div>
+      <div v-else-if="!filteredTrend.length" class="chart-state">No data available</div>
 
-      <div v-if="trendLoading" class="chart-state">Loading real database data…</div>
-      <div v-else-if="trendError" class="chart-state error">{{ trendError }}</div>
-      <div v-else-if="!points.length" class="chart-state">No trend data available</div>
-
-      <svg
-        v-else
-        :viewBox="`0 0 ${VB_W} ${VB_H}`"
-        class="trend-svg"
-        aria-label="Real UV line chart"
-      >
-        <g v-for="tick in yTicks" :key="tick.label">
+      <svg v-else :viewBox="`0 0 ${VB_W} ${VB_H}`" class="trend-svg">
+        <g v-for="tick in yTicks" :key="tick.id">
           <line
             :x1="PAD.left"
             :y1="tick.y"
             :x2="PAD.left + PLOT_W"
             :y2="tick.y"
             stroke="var(--color-border)"
-            stroke-width="0.6"
+            stroke-width="0.5"
+            stroke-dasharray="3,2"
           />
-          <text
-            :x="PAD.left - 4"
-            :y="tick.y + 3"
-            class="tick-label"
-            text-anchor="end"
-          >
+          <text :x="PAD.left - 4" :y="tick.y + 3" class="tick-label" text-anchor="end">
             {{ tick.label }}
           </text>
         </g>
 
-        <line
-          :x1="PAD.left"
-          :y1="PAD.top"
-          :x2="PAD.left"
-          :y2="PAD.top + PLOT_H"
-          stroke="var(--color-border)"
-          stroke-width="0.8"
-        />
-        <line
-          :x1="PAD.left"
-          :y1="PAD.top + PLOT_H"
-          :x2="PAD.left + PLOT_W"
-          :y2="PAD.top + PLOT_H"
-          stroke="var(--color-border)"
-          stroke-width="0.8"
+        <rect
+          v-for="bar in bars"
+          :key="bar.id"
+          :x="bar.x"
+          :y="bar.y"
+          :width="bar.w"
+          :height="bar.h"
+          :fill="uvColor(bar.value)"
+          rx="4"
         />
 
-        <polyline
-          :points="polylinePoints"
-          fill="none"
-          stroke="#ef8f84"
-          stroke-width="2.5"
-          stroke-linecap="round"
-          stroke-linejoin="round"
-        />
-
-        <g v-for="label in xLabels" :key="label.label + label.x">
-          <text
-            :x="label.x"
-            :y="PAD.top + PLOT_H + 16"
-            class="tick-label"
-            :text-anchor="label.anchor"
-          >
-            {{ label.label }}
-          </text>
-        </g>
+        <text
+          v-for="bar in bars"
+          :key="'lbl-' + bar.id"
+          :x="bar.labelX"
+          :y="PAD.top + PLOT_H + 16"
+          class="tick-label"
+          text-anchor="middle"
+        >
+          {{ bar.label }}
+        </text>
       </svg>
+
+      <div class="range-filter">
+        <div class="range-label">{{ rangeLabel }}</div>
+
+        <div ref="sliderTrackRef" class="custom-slider" @pointerdown="onTrackPointerDown">
+          <div class="custom-slider-track"></div>
+
+          <div
+            class="custom-slider-fill"
+            :style="{
+              left: fillLeftPercent + '%',
+              width: fillWidthPercent + '%',
+            }"
+          ></div>
+
+          <div class="thumb-group" :style="thumbAStyle">
+            <div
+              class="thumb-value-label"
+              :class="{ overlap: isOverlap && activeThumb === 'A' }"
+            >
+              {{ thumbALabel }}
+            </div>
+            <button
+              type="button"
+              class="custom-thumb"
+              :class="{ active: activeThumb === 'A' }"
+              @pointerdown="onThumbPointerDown('A', $event)"
+              aria-label="Month handle A"
+            ></button>
+          </div>
+
+          <div class="thumb-group" :style="thumbBStyle">
+            <div
+              class="thumb-value-label"
+              :class="{ overlap: isOverlap && activeThumb === 'B' }"
+            >
+              {{ thumbBLabel }}
+            </div>
+            <button
+              type="button"
+              class="custom-thumb"
+              :class="{ active: activeThumb === 'B' }"
+              @pointerdown="onThumbPointerDown('B', $event)"
+              aria-label="Month handle B"
+            ></button>
+          </div>
+        </div>
+
+        <div class="range-months">
+          <span>{{ MONTH_NAMES[rangeStart - 1] }}</span>
+          <span>{{ MONTH_NAMES[rangeEnd - 1] }}</span>
+        </div>
+      </div>
     </div>
 
-    <div class="card facts-card">
-      <p class="facts-intro">
-        All skin tones can be damaged by UV exposure.
-      </p>
+    <div class="card glass-card">
+      <div class="card-title">Cancer Statistics</div>
 
+      <div v-if="loading" class="chart-state">Loading cancer data…</div>
+
+      <div v-else-if="!cancerSummary" class="chart-state">
+        Cancer data is not available for {{ selectedCityLabel }} in {{ selectedYear }} yet.
+      </div>
+
+      <div v-else class="cancer-combo">
+        <svg viewBox="0 0 140 140" class="donut-svg">
+          <circle cx="70" cy="70" r="50" fill="none" stroke="#FFE5CC" stroke-width="18" />
+          <circle
+            cx="70"
+            cy="70"
+            r="50"
+            fill="none"
+            stroke="#E53935"
+            stroke-width="18"
+            :stroke-dasharray="`${deathsArc} ${donutCircumference}`"
+            transform="rotate(-90 70 70)"
+          />
+          <text x="70" y="64" text-anchor="middle" class="donut-rate">
+            {{ cancerSummary.mortality_rate }}%
+          </text>
+          <text x="70" y="78" text-anchor="middle" class="donut-sub">Mortality Rate</text>
+        </svg>
+
+        <div class="donut-legend">
+          <div class="legend-item">
+            <span class="legend-dot" style="background: #ffe5cc"></span>
+            <span class="legend-label">Survived</span>
+          </div>
+          <div class="legend-item">
+            <span class="legend-dot" style="background: #e53935"></span>
+            <span class="legend-label">Deaths</span>
+          </div>
+        </div>
+
+        <div class="cancer-stats-row">
+          <div class="cancer-stat">
+            <div class="cstat-value">
+              {{ parseInt(cancerSummary.total_incidents || 0).toLocaleString() }}
+            </div>
+            <div class="cstat-label">Total Incidents</div>
+          </div>
+
+          <div class="cancer-stat">
+            <div class="cstat-value cstat-red">
+              {{ parseInt(cancerSummary.total_deaths || 0).toLocaleString() }}
+            </div>
+            <div class="cstat-label">Total Deaths</div>
+          </div>
+        </div>
+
+        <div class="cancer-type">
+          <span class="type-label">Most Common Type</span>
+          <span class="type-value">{{ cancerSummary.highest_type }}</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card facts-card glass-card">
+      <p class="facts-intro">All skin tones can be damaged by UV exposure.</p>
       <ul class="facts-list">
         <li>Australia has one of the highest skin cancer rates globally.</li>
         <li>Skin cancer kills more people than transport accidents in Australia.</li>
@@ -357,76 +581,493 @@ const goToPrevention = () => {
       </ul>
     </div>
 
-    <button class="btn btn-outline result-btn" @click="goToPrevention">
-      See Prevention Plan
-    </button>
+    <div class="card home-card">
+      <div class="home-card-icon">
+        <svg
+          width="48"
+          height="48"
+          viewBox="0 0 48 48"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <circle cx="24" cy="24" r="9" fill="#FA7305" />
+          <line
+            x1="24"
+            y1="4"
+            x2="24"
+            y2="10"
+            stroke="#FA7305"
+            stroke-width="2.5"
+            stroke-linecap="round"
+          />
+          <line
+            x1="24"
+            y1="38"
+            x2="24"
+            y2="44"
+            stroke="#FA7305"
+            stroke-width="2.5"
+            stroke-linecap="round"
+          />
+          <line
+            x1="4"
+            y1="24"
+            x2="10"
+            y2="24"
+            stroke="#FA7305"
+            stroke-width="2.5"
+            stroke-linecap="round"
+          />
+          <line
+            x1="38"
+            y1="24"
+            x2="44"
+            y2="24"
+            stroke="#FA7305"
+            stroke-width="2.5"
+            stroke-linecap="round"
+          />
+          <line
+            x1="9.37"
+            y1="9.37"
+            x2="13.61"
+            y2="13.61"
+            stroke="#FA7305"
+            stroke-width="2.5"
+            stroke-linecap="round"
+          />
+          <line
+            x1="34.39"
+            y1="34.39"
+            x2="38.63"
+            y2="38.63"
+            stroke="#FA7305"
+            stroke-width="2.5"
+            stroke-linecap="round"
+          />
+          <line
+            x1="9.37"
+            y1="38.63"
+            x2="13.61"
+            y2="34.39"
+            stroke="#FA7305"
+            stroke-width="2.5"
+            stroke-linecap="round"
+          />
+          <line
+            x1="34.39"
+            y1="13.61"
+            x2="38.63"
+            y2="9.37"
+            stroke="#FA7305"
+            stroke-width="2.5"
+            stroke-linecap="round"
+          />
+        </svg>
+      </div>
+      <p class="home-card-text">
+        Protect your skin from harmful UV radiation.<br />
+        Tap the button to check the UV level at your current location.
+      </p>
+      <button class="btn btn-outline home-btn" @click="goToPrevention">Check My UV Index</button>
+    </div>
   </div>
 </template>
 
 <style scoped>
-.crumb-link {
-  cursor: pointer;
-  color: var(--color-text-muted);
-  display: flex;
-  align-items: center;
+.result-page {
+  position: relative;
+  min-height: 100vh;
+  overflow: hidden;
+  padding-bottom: 36px;
+  background:
+    linear-gradient(135deg, rgba(255, 239, 233, 0.96), rgba(255, 246, 242, 0.92)),
+    url('https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=1600&q=80')
+      center/cover no-repeat;
 }
 
-.current {
-  text-decoration: underline;
+.bg-overlay {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 18% 18%, rgba(250, 115, 5, 0.14), transparent 28%),
+    radial-gradient(circle at 82% 24%, rgba(255, 180, 120, 0.14), transparent 30%),
+    radial-gradient(circle at 50% 78%, rgba(255, 217, 190, 0.12), transparent 32%);
+  animation: pulseBg 8s ease-in-out infinite alternate;
+  pointer-events: none;
 }
 
-.summary-card,
-.facts-card {
-  padding: 18px 16px;
+.floating {
+  position: absolute;
+  border-radius: 999px;
+  filter: blur(10px);
+  opacity: 0.24;
+  pointer-events: none;
+}
+
+.floating-1 {
+  width: 200px;
+  height: 200px;
+  top: 130px;
+  left: 4%;
+  background: rgba(255, 176, 128, 0.42);
+  animation: floatMove 7s ease-in-out infinite;
+}
+
+.floating-2 {
+  width: 240px;
+  height: 240px;
+  right: 4%;
+  bottom: 120px;
+  background: rgba(250, 115, 5, 0.18);
+  animation: floatMove 9s ease-in-out infinite 1.4s;
+}
+
+.page-title {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  font-size: 2.1rem;
+  line-height: 1.2;
+  font-weight: 900;
+  color: #6c3000;
+  margin: 8px 0 22px;
+  text-shadow: 0 2px 12px rgba(255, 255, 255, 0.5);
+}
+
+.glass-card {
+  position: relative;
+  z-index: 1;
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(250, 115, 5, 0.22);
+  border-radius: 22px;
+  box-shadow:
+    0 10px 30px rgba(124, 77, 36, 0.1),
+    0 4px 14px rgba(250, 115, 5, 0.08);
+  padding: 18px;
+  margin-bottom: 18px;
+}
+
+.card-title {
+  text-align: center;
+  margin-bottom: 12px;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #6a2f00;
+}
+
+.summary-card {
+  padding: 18px 18px 10px;
   margin-bottom: 18px;
 }
 
 .summary-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 14px;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  background: rgba(255, 248, 243, 0.78);
+  border: 1px solid rgba(232, 161, 116, 0.18);
+  border-radius: 14px;
   font-size: 15px;
 }
 
-.summary-label {
-  font-weight: 700;
-  color: var(--color-text);
+.summary-row-select {
+  align-items: center;
 }
 
-.summary-value {
-  color: var(--color-heading);
+.summary-label {
+  font-weight: 800;
+  color: #8b4f28;
+  min-width: 56px;
+}
+
+.summary-select {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(232, 161, 116, 0.45);
+  background: rgba(255, 255, 255, 0.95);
+  color: #5b2a08;
+  font-size: 14px;
+  font-weight: 700;
+  outline: none;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.summary-select:focus {
+  border-color: #fa7305;
+  box-shadow: 0 0 0 3px rgba(250, 115, 5, 0.12);
+}
+
+.summary-select:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.toggle-wrap {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.toggle-btn {
+  border: 1px solid rgba(250, 115, 5, 0.35);
+  background: #fff7f1;
+  color: #8b4f28;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.toggle-btn.active {
+  background: #fa7305;
+  color: white;
 }
 
 .chart-state {
   font-size: 13px;
-  color: var(--color-text-muted);
+  color: #8d6a55;
   text-align: center;
-  padding: 24px 0;
+  padding: 28px 0;
 }
 
 .chart-state.error {
-  color: var(--color-danger);
+  color: #d63b2f;
+  font-weight: 700;
 }
 
 .trend-svg {
   width: 100%;
   display: block;
-  margin-top: 8px;
+  margin-top: 6px;
 }
 
 .tick-label {
+  font-size: 7px;
+  fill: #8b6a58;
+  font-weight: 600;
+}
+
+.range-filter {
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(223, 193, 172, 0.7);
+}
+
+.range-label {
+  text-align: center;
+  font-size: 13px;
+  font-weight: 800;
+  color: #6a2f00;
+  margin-bottom: 16px;
+}
+
+.custom-slider {
+  position: relative;
+  height: 58px;
+  margin: 0 8px;
+  touch-action: none;
+}
+
+.custom-slider-track {
+  position: absolute;
+  top: 38px;
+  left: 0;
+  right: 0;
+  height: 6px;
+  background: #f1d7c5;
+  border-radius: 999px;
+}
+
+.custom-slider-fill {
+  position: absolute;
+  top: 38px;
+  height: 6px;
+  background: linear-gradient(90deg, #ffa14d, #fa7305);
+  border-radius: 999px;
+}
+
+.thumb-group {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.thumb-value-label {
+  min-width: 42px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #fff7f1;
+  border: 1px solid rgba(250, 115, 5, 0.28);
+  color: #8b4f28;
+  font-size: 11px;
+  font-weight: 800;
+  text-align: center;
+  line-height: 1.2;
+  margin-bottom: 8px;
+  box-shadow: 0 2px 8px rgba(250, 115, 5, 0.08);
+  white-space: nowrap;
+}
+
+.thumb-value-label.overlap {
+  background: #fa7305;
+  color: #fff;
+  border-color: #fa7305;
+}
+
+.custom-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  background: #fa7305;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.18);
+  cursor: pointer;
+  padding: 0;
+}
+
+.custom-thumb.active {
+  transform: scale(1.08);
+  box-shadow:
+    0 0 0 4px rgba(250, 115, 5, 0.14),
+    0 2px 8px rgba(0, 0, 0, 0.18);
+}
+
+.range-months {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: #8b4f28;
+  padding: 0 2px;
+}
+
+.cancer-combo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  margin-top: 8px;
+}
+
+.donut-svg {
+  width: 170px;
+  height: 170px;
+}
+
+.donut-rate {
+  font-size: 20px;
+  font-weight: 900;
+  fill: #e53935;
+}
+
+.donut-sub {
   font-size: 8px;
-  fill: var(--color-text-muted);
+  fill: #8d6a55;
+}
+
+.donut-legend {
+  display: flex;
+  gap: 18px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #8d6a55;
+  font-weight: 600;
+}
+
+.legend-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+.cancer-stats-row {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+}
+
+.cancer-stat {
+  flex: 1;
+  background: rgba(255, 248, 243, 0.82);
+  border: 1px solid rgba(232, 161, 116, 0.2);
+  border-radius: 16px;
+  padding: 14px 12px;
+  text-align: center;
+}
+
+.cstat-value {
+  font-size: 20px;
+  font-weight: 900;
+  color: #6a2f00;
+}
+
+.cstat-red {
+  color: #e53935;
+}
+
+.cstat-label {
+  font-size: 11px;
+  color: #8d6a55;
+  margin-top: 4px;
+  font-weight: 600;
+}
+
+.cancer-type {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(223, 193, 172, 0.7);
+  width: 100%;
+}
+
+.type-label {
+  font-size: 11px;
+  color: #8d6a55;
+  font-weight: 600;
+}
+
+.type-value {
+  font-size: 14px;
+  font-weight: 800;
+  color: #5b2a08;
+}
+
+.facts-card {
+  padding: 20px 18px;
+  margin-bottom: 18px;
 }
 
 .facts-intro {
   text-align: center;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.6;
   margin-bottom: 16px;
   font-style: italic;
-  color: var(--color-text);
+  color: #6a2f00;
+  font-weight: 700;
 }
 
 .facts-list {
@@ -436,14 +1077,147 @@ const goToPrevention = () => {
 
 .facts-list li {
   font-size: 14px;
-  line-height: 1.7;
-  color: var(--color-text);
+  line-height: 1.8;
+  color: #6a4a36;
   margin-bottom: 10px;
 }
 
-.result-btn {
-  display: block;
-  width: 180px;
-  margin: 8px auto 0;
+.home-card {
+  position: relative;
+  z-index: 1;
+  text-align: center;
+  padding: 34px 24px 26px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.68);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(250, 115, 5, 0.22);
+  box-shadow:
+    0 10px 30px rgba(132, 77, 29, 0.12),
+    0 4px 14px rgba(250, 115, 5, 0.08);
+  transition:
+    transform 0.35s ease,
+    box-shadow 0.35s ease,
+    border-color 0.35s ease;
+}
+
+.home-card:hover {
+  transform: translateY(-6px);
+  box-shadow:
+    0 18px 40px rgba(132, 77, 29, 0.16),
+    0 6px 18px rgba(250, 115, 5, 0.12);
+  border-color: rgba(250, 115, 5, 0.35);
+}
+
+.home-card-icon {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 18px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, rgba(255, 244, 236, 0.95), rgba(255, 230, 210, 0.95));
+  box-shadow: 0 6px 18px rgba(250, 115, 5, 0.12);
+}
+
+.home-card-text {
+  font-size: 15px;
+  color: #9a5a2d;
+  line-height: 1.7;
+  margin-bottom: 22px;
+}
+
+.home-btn {
+  min-width: 240px;
+  padding: 13px 22px;
+  border-radius: 14px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #6a2f00;
+  background: linear-gradient(135deg, #fff7f2, #ffe7d8);
+  border: 1.5px solid rgba(250, 115, 5, 0.35);
+  box-shadow: 0 6px 14px rgba(250, 115, 5, 0.08);
+  transition:
+    transform 0.25s ease,
+    box-shadow 0.25s ease,
+    background 0.25s ease,
+    border-color 0.25s ease;
+}
+
+.home-btn:hover {
+  transform: scale(1.08);
+  box-shadow: 0 12px 24px rgba(250, 115, 5, 0.18);
+  border-color: #fa7305;
+  background: linear-gradient(135deg, #fff3eb, #ffd9bf);
+}
+
+.home-btn:active {
+  transform: scale(1.03);
+}
+
+@keyframes floatMove {
+  0% {
+    transform: translateY(0) translateX(0);
+  }
+  50% {
+    transform: translateY(-14px) translateX(10px);
+  }
+  100% {
+    transform: translateY(10px) translateX(-8px);
+  }
+}
+
+@keyframes pulseBg {
+  0% {
+    opacity: 0.86;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+
+@media (max-width: 768px) {
+  .page-title {
+    font-size: 1.7rem;
+  }
+
+  .glass-card {
+    border-radius: 18px;
+  }
+
+  .summary-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .summary-select {
+    width: 100%;
+  }
+
+  .cancer-stats-row {
+    flex-direction: column;
+  }
+
+  .home-card {
+    padding: 28px 18px 22px;
+    border-radius: 18px;
+  }
+
+  .home-btn {
+    width: 100%;
+    min-width: unset;
+  }
+
+  .custom-slider {
+    height: 62px;
+  }
+
+  .thumb-value-label {
+    font-size: 10px;
+    min-width: 40px;
+  }
 }
 </style>
