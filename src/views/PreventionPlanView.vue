@@ -29,7 +29,7 @@ function tagClass(priority) {
     <div class="floating floating-2"></div>
 
     <div class="page page-content">
-      <Breadcrumb :crumbs="[{ label: 'UV Search', path: '/uv-search' }, { label: 'Prevention', current: true }]" />
+      <Breadcrumb :crumbs="[{ label: 'UV Index', path: '/uv-search' }, { label: 'UV Search', path: '/uv-search' }, { label: 'Prevention', current: true }]" />
 
       <h1 class="page-title">Prevention Plan</h1>
 

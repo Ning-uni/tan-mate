@@ -51,7 +51,7 @@ const showResult = () => {
     <div class="floating floating-1"></div>
     <div class="floating floating-2"></div>
 
-    <Breadcrumb :crumbs="[{ label: 'Awareness', current: true }]" />
+    <Breadcrumb :crumbs="[{ label: 'Skin Risk', path: '/skin-chart' }, { label: 'Awareness', current: true }]" />
 
     <h1 class="page-title">Skin Chart</h1>
 

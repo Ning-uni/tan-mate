@@ -130,7 +130,7 @@ onMounted(() => {
     </div>
 
     <div class="page page-content">
-      <Breadcrumb :crumbs="[{ label: 'UV Search', current: true }]" />
+      <Breadcrumb :crumbs="[{ label: 'UV Index', path: '/uv-search' }, { label: 'UV Search', current: true }]" />
 
       <!-- Loading state -->
       <div v-if="status === 'requesting' || status === 'loading'" class="state-center glass-state">

@@ -321,6 +321,7 @@ const selectedCityLabel = computed(() => {
 
     <Breadcrumb
       :crumbs="[
+        { label: 'Skin Risk', path: '/skin-chart' },
         { label: 'Awareness', path: '/skin-chart' },
         { label: 'Result', current: true },
       ]"
