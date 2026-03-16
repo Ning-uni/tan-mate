@@ -68,18 +68,11 @@ async function fetchTrendData() {
     })
 
     const raw = res.data
-    const body =
-      typeof raw.body === 'string'
-        ? JSON.parse(raw.body)
-        : (raw.body ?? raw)
+    const body = typeof raw.body === 'string' ? JSON.parse(raw.body) : (raw.body ?? raw)
 
-    uvTrend.value = Array.isArray(body)
-      ? body
-      : (body.uv_trend ?? body.records ?? [])
+    uvTrend.value = Array.isArray(body) ? body : (body.uv_trend ?? body.records ?? [])
 
-    cancerSummary.value = body?.cancer_data_available
-      ? body.cancer_summary
-      : null
+    cancerSummary.value = body?.cancer_data_available ? body.cancer_summary : null
   } catch (err) {
     console.error('trend-stat error:', err)
     error.value = 'Failed to load trend data.'
@@ -133,8 +126,8 @@ const monthFromClientX = (clientX) => {
 const startPercent = computed(() => percentFromMonth(rangeStart.value))
 const endPercent = computed(() => percentFromMonth(rangeEnd.value))
 
-const rangeLabel = computed(() =>
-  `${MONTH_NAMES[rangeStart.value - 1]} – ${MONTH_NAMES[rangeEnd.value - 1]}`
+const rangeLabel = computed(
+  () => `${MONTH_NAMES[rangeStart.value - 1]} – ${MONTH_NAMES[rangeEnd.value - 1]}`,
 )
 
 function updateDragging(clientX) {
@@ -215,18 +208,17 @@ const normalizedTrend = computed(() =>
         value,
       }
     })
-    .filter(item =>
-      Number.isFinite(item.month) &&
-      item.month >= 1 &&
-      item.month <= 12 &&
-      Number.isFinite(item.value)
-    )
+    .filter(
+      (item) =>
+        Number.isFinite(item.month) &&
+        item.month >= 1 &&
+        item.month <= 12 &&
+        Number.isFinite(item.value),
+    ),
 )
 
 const filteredTrend = computed(() =>
-  normalizedTrend.value.filter(
-    d => d.month >= rangeStart.value && d.month <= rangeEnd.value
-  )
+  normalizedTrend.value.filter((d) => d.month >= rangeStart.value && d.month <= rangeEnd.value),
 )
 
 // -------------------- chart --------------------
@@ -237,9 +229,7 @@ const PLOT_W = VB_W - PAD.left - PAD.right
 const PLOT_H = VB_H - PAD.top - PAD.bottom
 
 const maxUV = computed(() => {
-  const values = filteredTrend.value
-    .map(d => d.value)
-    .filter(v => Number.isFinite(v))
+  const values = filteredTrend.value.map((d) => d.value).filter((v) => Number.isFinite(v))
 
   return values.length ? Math.max(...values, 1) : 1
 })
@@ -289,9 +279,9 @@ const uvColor = (uv) => {
     return '#E53935'
   } else {
     // Peak UV: standard thresholds
-    if (uv < 3)  return '#FFE500'
-    if (uv < 6)  return '#FFC200'
-    if (uv < 8)  return '#FF8C00'
+    if (uv < 3) return '#FFE500'
+    if (uv < 6) return '#FFC200'
+    if (uv < 8) return '#FF8C00'
     if (uv < 11) return '#FF4500'
     return '#E53935'
   }
@@ -318,7 +308,7 @@ const deathsArc = computed(() => {
 })
 
 const selectedCityLabel = computed(() => {
-  const match = cities.value.find(c => c.value === selectedCity.value)
+  const match = cities.value.find((c) => c.value === selectedCity.value)
   return match?.label ?? selectedCity.value
 })
 </script>
@@ -332,11 +322,11 @@ const selectedCityLabel = computed(() => {
     <Breadcrumb
       :crumbs="[
         { label: 'Awareness', path: '/skin-chart' },
-        { label: 'Result', current: true }
+        { label: 'Result', current: true },
       ]"
     />
 
-    <h1 class="page-title">UV Trend Result</h1>
+    <h1 class="page-title"></h1>
 
     <div class="card summary-card glass-card">
       <div class="summary-row summary-row-select">
@@ -350,11 +340,7 @@ const selectedCityLabel = computed(() => {
           <option disabled value="">
             {{ dropdownLoading ? 'Loading cities...' : 'Select city' }}
           </option>
-          <option
-            v-for="city in cities"
-            :key="city.value"
-            :value="city.value"
-          >
+          <option v-for="city in cities" :key="city.value" :value="city.value">
             {{ city.label }}
           </option>
         </select>
@@ -371,11 +357,7 @@ const selectedCityLabel = computed(() => {
           <option disabled value="">
             {{ dropdownLoading ? 'Loading years...' : 'Select year' }}
           </option>
-          <option
-            v-for="year in years"
-            :key="year"
-            :value="year"
-          >
+          <option v-for="year in years" :key="year" :value="year">
             {{ year }}
           </option>
         </select>
@@ -419,12 +401,7 @@ const selectedCityLabel = computed(() => {
             stroke-width="0.5"
             stroke-dasharray="3,2"
           />
-          <text
-            :x="PAD.left - 4"
-            :y="tick.y + 3"
-            class="tick-label"
-            text-anchor="end"
-          >
+          <text :x="PAD.left - 4" :y="tick.y + 3" class="tick-label" text-anchor="end">
             {{ tick.label }}
           </text>
         </g>
@@ -455,18 +432,14 @@ const selectedCityLabel = computed(() => {
       <div class="range-filter">
         <div class="range-label">{{ rangeLabel }}</div>
 
-        <div
-          ref="sliderTrackRef"
-          class="custom-slider"
-          @pointerdown="onTrackPointerDown"
-        >
+        <div ref="sliderTrackRef" class="custom-slider" @pointerdown="onTrackPointerDown">
           <div class="custom-slider-track"></div>
 
           <div
             class="custom-slider-fill"
             :style="{
               left: startPercent + '%',
-              width: (endPercent - startPercent) + '%'
+              width: endPercent - startPercent + '%',
             }"
           ></div>
 
@@ -505,14 +478,7 @@ const selectedCityLabel = computed(() => {
 
       <div v-else class="cancer-combo">
         <svg viewBox="0 0 140 140" class="donut-svg">
-          <circle
-            cx="70"
-            cy="70"
-            r="50"
-            fill="none"
-            stroke="#FFE5CC"
-            stroke-width="18"
-          />
+          <circle cx="70" cy="70" r="50" fill="none" stroke="#FFE5CC" stroke-width="18" />
           <circle
             cx="70"
             cy="70"
@@ -526,18 +492,16 @@ const selectedCityLabel = computed(() => {
           <text x="70" y="64" text-anchor="middle" class="donut-rate">
             {{ cancerSummary.mortality_rate }}%
           </text>
-          <text x="70" y="78" text-anchor="middle" class="donut-sub">
-            Mortality Rate
-          </text>
+          <text x="70" y="78" text-anchor="middle" class="donut-sub">Mortality Rate</text>
         </svg>
 
         <div class="donut-legend">
           <div class="legend-item">
-            <span class="legend-dot" style="background:#FFE5CC"></span>
+            <span class="legend-dot" style="background: #ffe5cc"></span>
             <span class="legend-label">Survived</span>
           </div>
           <div class="legend-item">
-            <span class="legend-dot" style="background:#E53935"></span>
+            <span class="legend-dot" style="background: #e53935"></span>
             <span class="legend-label">Deaths</span>
           </div>
         </div>
@@ -576,25 +540,93 @@ const selectedCityLabel = computed(() => {
 
     <div class="card home-card">
       <div class="home-card-icon">
-        <svg width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <svg
+          width="48"
+          height="48"
+          viewBox="0 0 48 48"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
           <circle cx="24" cy="24" r="9" fill="#FA7305" />
-          <line x1="24" y1="4" x2="24" y2="10" stroke="#FA7305" stroke-width="2.5" stroke-linecap="round" />
-          <line x1="24" y1="38" x2="24" y2="44" stroke="#FA7305" stroke-width="2.5" stroke-linecap="round" />
-          <line x1="4" y1="24" x2="10" y2="24" stroke="#FA7305" stroke-width="2.5" stroke-linecap="round" />
-          <line x1="38" y1="24" x2="44" y2="24" stroke="#FA7305" stroke-width="2.5" stroke-linecap="round" />
-          <line x1="9.37" y1="9.37" x2="13.61" y2="13.61" stroke="#FA7305" stroke-width="2.5" stroke-linecap="round" />
-          <line x1="34.39" y1="34.39" x2="38.63" y2="38.63" stroke="#FA7305" stroke-width="2.5" stroke-linecap="round" />
-          <line x1="9.37" y1="38.63" x2="13.61" y2="34.39" stroke="#FA7305" stroke-width="2.5" stroke-linecap="round" />
-          <line x1="34.39" y1="13.61" x2="38.63" y2="9.37" stroke="#FA7305" stroke-width="2.5" stroke-linecap="round" />
+          <line
+            x1="24"
+            y1="4"
+            x2="24"
+            y2="10"
+            stroke="#FA7305"
+            stroke-width="2.5"
+            stroke-linecap="round"
+          />
+          <line
+            x1="24"
+            y1="38"
+            x2="24"
+            y2="44"
+            stroke="#FA7305"
+            stroke-width="2.5"
+            stroke-linecap="round"
+          />
+          <line
+            x1="4"
+            y1="24"
+            x2="10"
+            y2="24"
+            stroke="#FA7305"
+            stroke-width="2.5"
+            stroke-linecap="round"
+          />
+          <line
+            x1="38"
+            y1="24"
+            x2="44"
+            y2="24"
+            stroke="#FA7305"
+            stroke-width="2.5"
+            stroke-linecap="round"
+          />
+          <line
+            x1="9.37"
+            y1="9.37"
+            x2="13.61"
+            y2="13.61"
+            stroke="#FA7305"
+            stroke-width="2.5"
+            stroke-linecap="round"
+          />
+          <line
+            x1="34.39"
+            y1="34.39"
+            x2="38.63"
+            y2="38.63"
+            stroke="#FA7305"
+            stroke-width="2.5"
+            stroke-linecap="round"
+          />
+          <line
+            x1="9.37"
+            y1="38.63"
+            x2="13.61"
+            y2="34.39"
+            stroke="#FA7305"
+            stroke-width="2.5"
+            stroke-linecap="round"
+          />
+          <line
+            x1="34.39"
+            y1="13.61"
+            x2="38.63"
+            y2="9.37"
+            stroke="#FA7305"
+            stroke-width="2.5"
+            stroke-linecap="round"
+          />
         </svg>
       </div>
       <p class="home-card-text">
         Protect your skin from harmful UV radiation.<br />
         Tap the button to check the UV level at your current location.
       </p>
-      <button class="btn btn-outline home-btn" @click="goToPrevention">
-        Check My UV Index
-      </button>
+      <button class="btn btn-outline home-btn" @click="goToPrevention">Check My UV Index</button>
     </div>
   </div>
 </template>
@@ -720,7 +752,9 @@ const selectedCityLabel = computed(() => {
   font-size: 14px;
   font-weight: 700;
   outline: none;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .summary-select:focus {
@@ -860,7 +894,7 @@ const selectedCityLabel = computed(() => {
 .donut-rate {
   font-size: 20px;
   font-weight: 900;
-  fill: #E53935;
+  fill: #e53935;
 }
 
 .donut-sub {
@@ -912,7 +946,7 @@ const selectedCityLabel = computed(() => {
 }
 
 .cstat-red {
-  color: #E53935;
+  color: #e53935;
 }
 
 .cstat-label {
@@ -1045,19 +1079,35 @@ const selectedCityLabel = computed(() => {
 }
 
 @keyframes floatMove {
-  0% { transform: translateY(0) translateX(0); }
-  50% { transform: translateY(-14px) translateX(10px); }
-  100% { transform: translateY(10px) translateX(-8px); }
+  0% {
+    transform: translateY(0) translateX(0);
+  }
+  50% {
+    transform: translateY(-14px) translateX(10px);
+  }
+  100% {
+    transform: translateY(10px) translateX(-8px);
+  }
 }
 
 @keyframes pulseBg {
-  0% { opacity: 0.86; transform: scale(1); }
-  100% { opacity: 1; transform: scale(1.03); }
+  0% {
+    opacity: 0.86;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
 }
 
 @media (max-width: 768px) {
-  .page-title { font-size: 1.7rem; }
-  .glass-card { border-radius: 18px; }
+  .page-title {
+    font-size: 1.7rem;
+  }
+  .glass-card {
+    border-radius: 18px;
+  }
   .summary-row {
     flex-direction: column;
     align-items: flex-start;

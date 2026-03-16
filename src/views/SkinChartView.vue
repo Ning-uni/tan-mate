@@ -90,17 +90,13 @@ const showResult = () => {
       <p class="chart-source">Source: cancerresearchuk.org</p>
     </div>
 
-    <h2 class="section-title">How UV Affects Your Skin?</h2>
+    <h2 class="section-title">How UV Affects Skin Risk?</h2>
 
     <div class="card step-card">
       <p class="step-title">Step 1: Select your city</p>
       <select v-model="selectedCity" class="form-select" :disabled="dropdownLoading">
         <option disabled value="">{{ dropdownLoading ? 'Loading…' : 'Select your city' }}</option>
-        <option
-          v-for="city in cities"
-          :key="city.value"
-          :value="city.value"
-        >
+        <option v-for="city in cities" :key="city.value" :value="city.value">
           {{ city.label }}
         </option>
       </select>
@@ -110,11 +106,7 @@ const showResult = () => {
       <p class="step-title">Step 2: Select a year</p>
       <select v-model="selectedYear" class="form-select">
         <option disabled value="">Select a year</option>
-        <option
-          v-for="year in years"
-          :key="year"
-          :value="year"
-        >
+        <option v-for="year in years" :key="year" :value="year">
           {{ year }}
         </option>
       </select>
