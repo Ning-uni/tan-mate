@@ -21,11 +21,6 @@ const router = createRouter({
     component: () => import('../views/SkinChartView.vue')
     },
     { path: '/reminder', name: 'reminder', component: () => import('../views/ReminderView.vue') },
-    {
-      path: '/awareness',
-      name: 'awareness',
-      component: () => import('../views/AwarenessView.vue'),
-    },
   ],
 })
 
