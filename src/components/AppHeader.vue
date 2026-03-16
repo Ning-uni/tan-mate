@@ -53,6 +53,8 @@ const isSkinActive = computed(() => skinRoutes.includes(route.path))
   background: #fff5f0;
   border-bottom: 1.5px solid var(--color-border);
   box-shadow: 0 1px 8px rgba(250, 115, 5, 0.08);
+  width: 100vw;
+  margin-left: calc(50% - 50vw);
 }
 
 .header-inner {
