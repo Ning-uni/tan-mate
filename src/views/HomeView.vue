@@ -13,6 +13,7 @@ const router = useRouter()
 
     <h1 class="page-title">Welcome to TanMate</h1>
 
+    <div class="cards-row">
     <!-- UV Index Card -->
     <div class="card home-card">
       <div class="home-card-icon">
@@ -140,6 +141,7 @@ const router = useRouter()
         Check My Skin Risk
       </button>
     </div>
+    </div>
   </div>
 </template>
 
@@ -214,13 +216,22 @@ const router = useRouter()
   text-shadow: 0 2px 10px rgba(255, 255, 255, 0.5);
 }
 
+.cards-row {
+  display: flex;
+  gap: 22px;
+  justify-content: center;
+  align-items: stretch;
+  position: relative;
+  z-index: 1;
+}
+
 .home-card {
   position: relative;
   z-index: 1;
+  flex: 1;
   text-align: center;
   padding: 34px 24px 26px;
-  margin: 0 auto 22px;
-  max-width: 720px;
+  max-width: 480px;
   border-radius: 22px;
   background: rgba(255, 255, 255, 0.68);
   backdrop-filter: blur(12px);
@@ -314,6 +325,10 @@ const router = useRouter()
 }
 
 @media (max-width: 768px) {
+  .cards-row {
+    flex-direction: column;
+  }
+
   .page-title {
     font-size: 1.7rem;
   }
@@ -321,6 +336,7 @@ const router = useRouter()
   .home-card {
     padding: 28px 18px 22px;
     border-radius: 18px;
+    max-width: 100%;
   }
 
   .home-btn {
