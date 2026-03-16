@@ -1,12 +1,13 @@
 <script setup>
 import { ref, computed, onMounted, watch, onBeforeUnmount } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRouter, useRoute } from 'vue-router'
 import axios from 'axios'
 import { MONTH_NAMES } from '../constants.js'
 import { API } from '../config/api.js'
 import Breadcrumb from '../components/Breadcrumb.vue'
 
 const router = useRouter()
+const route = useRoute()
 
 const loading = ref(false)
 const dropdownLoading = ref(false)
@@ -91,6 +92,8 @@ async function fetchTrendData() {
 
 onMounted(async () => {
   await initDropdowns()
+  if (route.query.city) selectedCity.value = route.query.city
+  if (route.query.year) selectedYear.value = route.query.year
   await fetchTrendData()
 })
 
@@ -277,11 +280,21 @@ const yTicks = computed(() => {
 })
 
 const uvColor = (uv) => {
-  if (uv < 3) return '#FFE500'
-  if (uv < 6) return '#FFC200'
-  if (uv < 8) return '#FF8C00'
-  if (uv < 11) return '#FF4500'
-  return '#E53935'
+  if (uvMode.value === 'avg') {
+    // Average UV: data range 0.4–2.7, above 2.7 = highest
+    if (uv < 0.9) return '#FFE500'
+    if (uv < 1.5) return '#FFC200'
+    if (uv < 2.1) return '#FF8C00'
+    if (uv < 2.7) return '#FF4500'
+    return '#E53935'
+  } else {
+    // Peak UV: standard thresholds
+    if (uv < 3)  return '#FFE500'
+    if (uv < 6)  return '#FFC200'
+    if (uv < 8)  return '#FF8C00'
+    if (uv < 11) return '#FF4500'
+    return '#E53935'
+  }
 }
 
 const goToPrevention = () => {
@@ -962,8 +975,6 @@ const selectedCityLabel = computed(() => {
   z-index: 1;
   text-align: center;
   padding: 34px 24px 26px;
-  margin: 0 auto;
-  max-width: 720px;
   border-radius: 22px;
   background: rgba(255, 255, 255, 0.68);
   backdrop-filter: blur(12px);

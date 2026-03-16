@@ -87,6 +87,7 @@ const showResult = () => {
           </tr>
         </tbody>
       </table>
+      <p class="chart-source">Source: cancerresearchuk.org</p>
     </div>
 
     <h2 class="section-title">How UV Affects Your Skin?</h2>
@@ -218,8 +219,20 @@ const showResult = () => {
 }
 
 .chart-card {
-  padding: 18px 14px;
+  padding: 18px 14px 12px;
   margin-bottom: 26px;
+}
+
+.chart-source {
+  margin-top: 10px;
+  text-align: right;
+  font-size: 11px;
+  color: #b07850;
+}
+
+.chart-source a {
+  color: #b07850;
+  text-decoration: underline;
 }
 
 .chart-table {
