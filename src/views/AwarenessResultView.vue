@@ -285,7 +285,7 @@ const uvColor = (uv) => {
 }
 
 const goToPrevention = () => {
-  router.push({ path: '/prevention' })
+  router.push('/uv-search')
 }
 
 // -------------------- donut --------------------
@@ -561,9 +561,28 @@ const selectedCityLabel = computed(() => {
       </ul>
     </div>
 
-    <button class="btn btn-outline result-btn" @click="goToPrevention">
-      See Prevention Plan
-    </button>
+    <div class="card home-card">
+      <div class="home-card-icon">
+        <svg width="48" height="48" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="24" cy="24" r="9" fill="#FA7305" />
+          <line x1="24" y1="4" x2="24" y2="10" stroke="#FA7305" stroke-width="2.5" stroke-linecap="round" />
+          <line x1="24" y1="38" x2="24" y2="44" stroke="#FA7305" stroke-width="2.5" stroke-linecap="round" />
+          <line x1="4" y1="24" x2="10" y2="24" stroke="#FA7305" stroke-width="2.5" stroke-linecap="round" />
+          <line x1="38" y1="24" x2="44" y2="24" stroke="#FA7305" stroke-width="2.5" stroke-linecap="round" />
+          <line x1="9.37" y1="9.37" x2="13.61" y2="13.61" stroke="#FA7305" stroke-width="2.5" stroke-linecap="round" />
+          <line x1="34.39" y1="34.39" x2="38.63" y2="38.63" stroke="#FA7305" stroke-width="2.5" stroke-linecap="round" />
+          <line x1="9.37" y1="38.63" x2="13.61" y2="34.39" stroke="#FA7305" stroke-width="2.5" stroke-linecap="round" />
+          <line x1="34.39" y1="13.61" x2="38.63" y2="9.37" stroke="#FA7305" stroke-width="2.5" stroke-linecap="round" />
+        </svg>
+      </div>
+      <p class="home-card-text">
+        Protect your skin from harmful UV radiation.<br />
+        Tap the button to check the UV level at your current location.
+      </p>
+      <button class="btn btn-outline home-btn" @click="goToPrevention">
+        Check My UV Index
+      </button>
+    </div>
   </div>
 </template>
 
@@ -938,15 +957,80 @@ const selectedCityLabel = computed(() => {
   margin-bottom: 10px;
 }
 
-.result-btn {
+.home-card {
   position: relative;
   z-index: 1;
-  display: block;
-  width: 210px;
-  margin: 12px auto 0;
-  padding: 13px 18px;
+  text-align: center;
+  padding: 34px 24px 26px;
+  margin: 0 auto;
+  max-width: 720px;
+  border-radius: 22px;
+  background: rgba(255, 255, 255, 0.68);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(250, 115, 5, 0.22);
+  box-shadow:
+    0 10px 30px rgba(132, 77, 29, 0.12),
+    0 4px 14px rgba(250, 115, 5, 0.08);
+  transition:
+    transform 0.35s ease,
+    box-shadow 0.35s ease,
+    border-color 0.35s ease;
+}
+
+.home-card:hover {
+  transform: translateY(-6px);
+  box-shadow:
+    0 18px 40px rgba(132, 77, 29, 0.16),
+    0 6px 18px rgba(250, 115, 5, 0.12);
+  border-color: rgba(250, 115, 5, 0.35);
+}
+
+.home-card-icon {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 18px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, rgba(255, 244, 236, 0.95), rgba(255, 230, 210, 0.95));
+  box-shadow: 0 6px 18px rgba(250, 115, 5, 0.12);
+}
+
+.home-card-text {
+  font-size: 15px;
+  color: #9a5a2d;
+  line-height: 1.7;
+  margin-bottom: 22px;
+}
+
+.home-btn {
+  min-width: 240px;
+  padding: 13px 22px;
   border-radius: 14px;
-  font-weight: 800;
+  font-size: 15px;
+  font-weight: 700;
+  color: #6a2f00;
+  background: linear-gradient(135deg, #fff7f2, #ffe7d8);
+  border: 1.5px solid rgba(250, 115, 5, 0.35);
+  box-shadow: 0 6px 14px rgba(250, 115, 5, 0.08);
+  transition:
+    transform 0.25s ease,
+    box-shadow 0.25s ease,
+    background 0.25s ease,
+    border-color 0.25s ease;
+}
+
+.home-btn:hover {
+  transform: scale(1.08);
+  box-shadow: 0 12px 24px rgba(250, 115, 5, 0.18);
+  border-color: #fa7305;
+  background: linear-gradient(135deg, #fff3eb, #ffd9bf);
+}
+
+.home-btn:active {
+  transform: scale(1.03);
 }
 
 @keyframes floatMove {
@@ -973,8 +1057,14 @@ const selectedCityLabel = computed(() => {
   .cancer-stats-row {
     flex-direction: column;
   }
-  .result-btn {
+  .home-card {
+    padding: 28px 18px 22px;
+    border-radius: 18px;
+  }
+
+  .home-btn {
     width: 100%;
+    min-width: unset;
   }
 }
 </style>

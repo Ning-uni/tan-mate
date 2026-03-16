@@ -3,8 +3,6 @@ import { ref, onMounted, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { store } from '../store.js'
 import { getWeatherDesc, getUVInfo } from '../composables/uvHelpers.js'
-import { MONTH_NAMES } from '../constants.js'
-import { API } from '../config/api.js'
 import Breadcrumb from '../components/Breadcrumb.vue'
 
 const router = useRouter()
@@ -16,93 +14,6 @@ const showLocationDialog = ref(false)
 const gaugePosition = computed(() => {
   if (!store.uvData) return '0%'
   return `${Math.min((store.uvData.current / 12) * 100, 100)}%`
-})
-
-// UV Trend Chart
-const heatTrendRecords = ref([])
-const heatTrendLoading = ref(false)
-
-// Filter state — default to 2024-12-18 10:xx
-const filterMonth = ref(12)
-const filterDay = ref(18)
-const filterHour = ref(10)
-
-const daysInMonth = computed(() => {
-  const days = new Date(2024, filterMonth.value, 0).getDate()
-  return Array.from({ length: days }, (_, i) => i + 1)
-})
-
-const pad = (n) => String(n).padStart(2, '0')
-
-async function fetchHeatTrend() {
-  heatTrendLoading.value = true
-  heatTrendRecords.value = []
-  try {
-    const m = pad(filterMonth.value)
-    const d = pad(filterDay.value)
-    const h = pad(filterHour.value)
-    const startDate = `2024-${m}-${d} ${h}:00:00`
-    const endDate = `2024-${m}-${d} ${h}:59:00`
-    const res = await fetch(API.HEAT_TREND, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ startDate, endDate }),
-    })
-    if (!res.ok) return
-    const data = await res.json()
-    const body = typeof data.body === 'string' ? JSON.parse(data.body) : data
-    heatTrendRecords.value = body.records ?? []
-  } catch {
-    // silently ignore chart errors
-  } finally {
-    heatTrendLoading.value = false
-  }
-}
-
-// Chart geometry constants
-const VB_W = 300
-const VB_H = 120
-const PAD = { left: 44, right: 8, top: 10, bottom: 28 }
-const PLOT_W = VB_W - PAD.left - PAD.right
-const PLOT_H = VB_H - PAD.top - PAD.bottom
-
-const bars = computed(() => {
-  const recs = heatTrendRecords.value
-  if (recs.length < 2) return []
-  const n = recs.length
-  const uvVals = recs.map((r) => parseFloat(r.uv_index))
-  const maxUV = Math.max(...uvVals, 1)
-  const barW = Math.max(1, PLOT_W / n - 1)
-  return recs.map((r, i) => {
-    const uv = parseFloat(r.uv_index)
-    const barH = (uv / maxUV) * PLOT_H
-    return {
-      x: PAD.left + (i / n) * PLOT_W,
-      y: PAD.top + PLOT_H - barH,
-      w: barW,
-      h: barH,
-      time: r.date_time.slice(11, 16),
-    }
-  })
-})
-
-const xLabels = computed(() => {
-  const b = bars.value
-  if (!b.length) return []
-  const anchors = ['start', 'middle', 'end']
-  const indices = [0, Math.floor((b.length - 1) / 2), b.length - 1]
-  return indices.map((i, j) => ({ x: b[i].x + b[i].w / 2, time: b[i].time, anchor: anchors[j] }))
-})
-
-const yTicks = computed(() => {
-  const recs = heatTrendRecords.value
-  if (!recs.length) return []
-  const uvVals = recs.map((r) => parseFloat(r.uv_index))
-  const maxUV = Math.max(...uvVals, 1)
-  return [0, Math.round(maxUV / 2), Math.round(maxUV)].map((v) => ({
-    label: v,
-    y: PAD.top + PLOT_H - (v / maxUV) * PLOT_H,
-  }))
 })
 
 async function fetchUVData(latitude, longitude) {
@@ -158,7 +69,6 @@ async function fetchUVData(latitude, longitude) {
     }
 
     status.value = 'ready'
-    fetchHeatTrend()
   } catch (e) {
     errorMsg.value = 'Failed to fetch UV data. Please try again.'
     status.value = 'error'
@@ -288,69 +198,7 @@ onMounted(() => {
           </p>
         </div>
 
-        <!-- UV Trend Chart Card -->
-        <div class="card trend-card glass-card">
-          <div class="uv-card-header">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12" />
-            </svg>
-            <span>UV Trend (2024)</span>
-          </div>
-
-          <!-- Filters -->
-          <div class="trend-filters">
-            <div class="trend-select-wrap">
-              <select v-model.number="filterMonth" class="trend-select">
-                <option v-for="(name, i) in MONTH_NAMES" :key="i" :value="i + 1">{{ name }}</option>
-              </select>
-            </div>
-            <div class="trend-select-wrap">
-              <select v-model.number="filterDay" class="trend-select">
-                <option v-for="d in daysInMonth" :key="d" :value="d">{{ d }}</option>
-              </select>
-            </div>
-            <div class="trend-select-wrap">
-              <select v-model.number="filterHour" class="trend-select">
-                <option v-for="h in 24" :key="h - 1" :value="h - 1">{{ pad(h - 1) }}:00</option>
-              </select>
-            </div>
-            <button class="btn btn-primary trend-go" @click="fetchHeatTrend">Go</button>
-          </div>
-
-          <div v-if="heatTrendLoading" class="trend-loading">Loading…</div>
-          <div v-else-if="!bars.length" class="trend-empty">No trend data available</div>
-          <svg v-else :viewBox="`0 0 ${VB_W} ${VB_H}`" class="trend-svg" aria-label="UV trend bar chart">
-            <g v-for="tick in yTicks" :key="tick.label">
-              <line
-                :x1="PAD.left" :y1="tick.y"
-                :x2="PAD.left + PLOT_W" :y2="tick.y"
-                stroke="var(--color-border)" stroke-width="0.5"
-              />
-              <text :x="PAD.left - 3" :y="tick.y + 3" class="tick-label" text-anchor="end">{{ tick.label }}</text>
-            </g>
-
-            <rect
-              v-for="bar in bars"
-              :key="bar.time"
-              :x="bar.x"
-              :y="bar.y"
-              :width="bar.w"
-              :height="bar.h"
-              fill="#ff9800"
-              opacity="0.88"
-              rx="2"
-            />
-
-            <g v-for="pt in xLabels" :key="pt.time">
-              <text :x="pt.x" :y="PAD.top + PLOT_H + 14" class="tick-label" :text-anchor="pt.anchor">{{ pt.time }}</text>
-            </g>
-
-            <line :x1="PAD.left" :y1="PAD.top" :x2="PAD.left" :y2="PAD.top + PLOT_H" stroke="var(--color-border)" stroke-width="0.8" />
-            <line :x1="PAD.left" :y1="PAD.top + PLOT_H" :x2="PAD.left + PLOT_W" :y2="PAD.top + PLOT_H" stroke="var(--color-border)" stroke-width="0.8" />
-          </svg>
-        </div>
-
-        <button class="btn btn-outline prevention-btn" @click="router.push('/prevention')">
+<button class="btn btn-outline prevention-btn" @click="router.push('/prevention')">
           See Prevention Plan
         </button>
       </div>
